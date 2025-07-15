@@ -27,45 +27,60 @@ const UniversityMapPicker: React.FC<UniversityMapPickerProps> = ({
 
   const fetchApiKeyAndInitialize = async () => {
     try {
+      console.log('Starting to fetch API key...');
       setLoading(true);
       setError('');
       
       const { data, error: functionError } = await supabase.functions.invoke('get-maps-api-key');
+      console.log('Function response:', { data, functionError });
       
       if (functionError) {
+        console.error('Function error:', functionError);
         throw new Error(functionError.message);
       }
       
       if (!data?.apiKey) {
+        console.error('No API key in response:', data);
         throw new Error('API key not available');
       }
       
+      console.log('API key received, initializing map...');
       await initializeMap(data.apiKey);
     } catch (error) {
       console.error('Error fetching API key:', error);
-      setError('Failed to load map. Please try again.');
+      setError(`Failed to load map: ${error.message}`);
     } finally {
+      console.log('Setting loading to false');
       setLoading(false);
     }
   };
 
   const initializeMap = async (key: string) => {
-    if (!mapRef.current || !key) return;
+    console.log('initializeMap called with key:', key ? 'key provided' : 'no key');
+    if (!mapRef.current || !key) {
+      console.error('Missing mapRef or key:', { mapRef: !!mapRef.current, key: !!key });
+      return;
+    }
 
     try {
+      console.log('Creating Loader...');
       const loader = new Loader({
         apiKey: key,
         version: 'weekly',
         libraries: ['places']
       });
 
+      console.log('Loading Google Maps API...');
       await loader.load();
+      console.log('Google Maps API loaded successfully');
 
+      console.log('Creating map instance...');
       const mapInstance = new google.maps.Map(mapRef.current, {
         center: { lat: -2.5, lng: 118 }, // Center of Indonesia
         zoom: 5,
         mapTypeId: 'roadmap',
       });
+      console.log('Map instance created:', mapInstance);
 
       setMap(mapInstance);
 
