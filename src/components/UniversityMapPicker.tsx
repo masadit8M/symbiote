@@ -262,7 +262,7 @@ const UniversityMapPicker: React.FC<UniversityMapPickerProps> = ({
     <div className="space-y-4">
       <div className="flex gap-2">
         <Input
-          placeholder="Search for a university..."
+          placeholder="Enter your department, faculty and university"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           onKeyPress={(e) => {
