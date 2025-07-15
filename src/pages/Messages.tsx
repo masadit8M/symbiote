@@ -50,8 +50,8 @@ const Messages = () => {
         .from('study_sessions')
         .select(`
           *,
-          requester_profile:profiles!study_sessions_requester_id_fkey(full_name, university, major),
-          helper_profile:profiles!study_sessions_helper_id_fkey(full_name, university, major)
+          requester_profile:profiles!requester_id(full_name, university, major),
+          helper_profile:profiles!helper_id(full_name, university, major)
         `)
         .or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`)
         .order('created_at', { ascending: false });
