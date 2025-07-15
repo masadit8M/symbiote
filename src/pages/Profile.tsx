@@ -218,74 +218,12 @@ const Profile = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="university">University</Label>
-                <Select value={profile.university} onValueChange={(value) => 
-                  setProfile(prev => ({ ...prev, university: value }))
-                }>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select your university" />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-60">
-                    <SelectItem value="Universitas Gadjah Mada">Universitas Gadjah Mada</SelectItem>
-                    <SelectItem value="Universitas Indonesia">Universitas Indonesia</SelectItem>
-                    <SelectItem value="Universitas Sumatera Utara">Universitas Sumatera Utara</SelectItem>
-                    <SelectItem value="Universitas Airlangga">Universitas Airlangga</SelectItem>
-                    <SelectItem value="Universitas Hasanuddin">Universitas Hasanuddin</SelectItem>
-                    <SelectItem value="Universitas Andalas">Universitas Andalas</SelectItem>
-                    <SelectItem value="Universitas Padjadjaran">Universitas Padjadjaran</SelectItem>
-                    <SelectItem value="Universitas Diponegoro">Universitas Diponegoro</SelectItem>
-                    <SelectItem value="Universitas Sriwijaya">Universitas Sriwijaya</SelectItem>
-                    <SelectItem value="Universitas Lambung Mangkurat">Universitas Lambung Mangkurat</SelectItem>
-                    <SelectItem value="Universitas Syiah Kuala">Universitas Syiah Kuala</SelectItem>
-                    <SelectItem value="Universitas Sam Ratulangi">Universitas Sam Ratulangi</SelectItem>
-                    <SelectItem value="Universitas Udayana">Universitas Udayana</SelectItem>
-                    <SelectItem value="Universitas Nusa Cendana">Universitas Nusa Cendana</SelectItem>
-                    <SelectItem value="Universitas Mulawarman">Universitas Mulawarman</SelectItem>
-                    <SelectItem value="Universitas Mataram">Universitas Mataram</SelectItem>
-                    <SelectItem value="Universitas Riau">Universitas Riau</SelectItem>
-                    <SelectItem value="Universitas Cenderawasih">Universitas Cenderawasih</SelectItem>
-                    <SelectItem value="Universitas Brawijaya">Universitas Brawijaya</SelectItem>
-                    <SelectItem value="Universitas Jambi">Universitas Jambi</SelectItem>
-                    <SelectItem value="Universitas Tanjungpura">Universitas Tanjungpura</SelectItem>
-                    <SelectItem value="Universitas Sebelas Maret">Universitas Sebelas Maret</SelectItem>
-                    <SelectItem value="Universitas Negeri Surabaya">Universitas Negeri Surabaya</SelectItem>
-                    <SelectItem value="Universitas Negeri Malang">Universitas Negeri Malang</SelectItem>
-                    <SelectItem value="Universitas Jember">Universitas Jember</SelectItem>
-                    <SelectItem value="Universitas Negeri Semarang">Universitas Negeri Semarang</SelectItem>
-                    <SelectItem value="Universitas Negeri Jakarta">Universitas Negeri Jakarta</SelectItem>
-                    <SelectItem value="Universitas Sultan Ageng Tirtayasa">Universitas Sultan Ageng Tirtayasa</SelectItem>
-                    <SelectItem value="Universitas Tadulako">Universitas Tadulako</SelectItem>
-                    <SelectItem value="Universitas Halu Oleo">Universitas Halu Oleo</SelectItem>
-                    <SelectItem value="Universitas Gorontalo">Universitas Gorontalo</SelectItem>
-                    <SelectItem value="Universitas Sulawesi Barat">Universitas Sulawesi Barat</SelectItem>
-                    <SelectItem value="Universitas Pattimura">Universitas Pattimura</SelectItem>
-                    <SelectItem value="Universitas Khairun">Universitas Khairun</SelectItem>
-                    <SelectItem value="Universitas Negeri Yogyakarta">Universitas Negeri Yogyakarta</SelectItem>
-                    <SelectItem value="Universitas Islam Negeri Sunan Kalijaga">Universitas Islam Negeri Sunan Kalijaga</SelectItem>
-                    <SelectItem value="Universitas Palangka Raya">Universitas Palangka Raya</SelectItem>
-                    <SelectItem value="Universitas Borneo Tarakan">Universitas Borneo Tarakan</SelectItem>
-                    <SelectItem value="Universitas Papua">Universitas Papua</SelectItem>
-                    <SelectItem value="Universitas Bengkulu">Universitas Bengkulu</SelectItem>
-                    <SelectItem value="Universitas Lampung">Universitas Lampung</SelectItem>
-                    <SelectItem value="Universitas Bangka Belitung">Universitas Bangka Belitung</SelectItem>
-                    <SelectItem value="Universitas Maritim Raja Ali Haji">Universitas Maritim Raja Ali Haji</SelectItem>
-                    <SelectItem value="Universitas Trunojoyo Madura">Universitas Trunojoyo Madura</SelectItem>
-                    <SelectItem value="Universitas Pendidikan Indonesia">Universitas Pendidikan Indonesia</SelectItem>
-                    <SelectItem value="Universitas Malikussaleh">Universitas Malikussaleh</SelectItem>
-                    <SelectItem value="Universitas Teuku Umar">Universitas Teuku Umar</SelectItem>
-                    <SelectItem value="Universitas Samudra">Universitas Samudra</SelectItem>
-                    <SelectItem value="Universitas Medan Area">Universitas Medan Area</SelectItem>
-                    <SelectItem value="Universitas Musamus">Universitas Musamus</SelectItem>
-                    <SelectItem value="Universitas Negeri Padang">Universitas Negeri Padang</SelectItem>
-                    <SelectItem value="Universitas Bung Hatta">Universitas Bung Hatta</SelectItem>
-                    <SelectItem value="Universitas Negeri Gorontalo">Universitas Negeri Gorontalo</SelectItem>
-                    <SelectItem value="Universitas Negeri Makassar">Universitas Negeri Makassar</SelectItem>
-                    <SelectItem value="Universitas Tidar">Universitas Tidar</SelectItem>
-                    <SelectItem value="Universitas Singaperbangsa Karawang">Universitas Singaperbangsa Karawang</SelectItem>
-                    <SelectItem value="Universitas Jenderal Soedirman">Universitas Jenderal Soedirman</SelectItem>
-                    <SelectItem value="Universitas Teknologi Yogyakarta">Universitas Teknologi Yogyakarta</SelectItem>
-                    <SelectItem value="Other">Other</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Input
+                  id="university"
+                  value={profile.university}
+                  onChange={(e) => setProfile(prev => ({ ...prev, university: e.target.value }))}
+                  placeholder="Enter your university name"
+                />
               </div>
               <div>
                 <Label htmlFor="major">Major</Label>
