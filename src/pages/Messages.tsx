@@ -6,6 +6,7 @@ import { ArrowLeft, MessageSquare, Calendar, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import Chat from "@/components/Chat";
 
 interface StudySession {
   id: string;
@@ -35,6 +36,7 @@ const Messages = () => {
   const { toast } = useToast();
   const [sessions, setSessions] = useState<StudySession[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeChatSession, setActiveChatSession] = useState<StudySession | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -135,6 +137,42 @@ const Messages = () => {
   };
 
   const isUserHelper = (session: StudySession) => session.helper_id === user?.id;
+
+  const handleOpenChat = (session: StudySession) => {
+    setActiveChatSession(session);
+  };
+
+  const handleCloseChat = () => {
+    setActiveChatSession(null);
+  };
+
+  const getPartnerName = (session: StudySession) => {
+    if (isUserHelper(session)) {
+      return session.requester_profile?.full_name || "Unknown User";
+    } else {
+      return session.helper_profile?.full_name || "Unknown User";
+    }
+  };
+
+  if (activeChatSession) {
+    return (
+      <div className="min-h-screen bg-background">
+        <header className="border-b bg-card">
+          <div className="container mx-auto px-4 py-4">
+            <h1 className="text-2xl font-bold text-primary">Messages & Sessions</h1>
+          </div>
+        </header>
+        
+        <div className="container mx-auto px-4 py-8">
+          <Chat 
+            sessionId={activeChatSession.id}
+            partnerName={getPartnerName(activeChatSession)}
+            onBack={handleCloseChat}
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -247,7 +285,7 @@ const Messages = () => {
                   )}
 
                   {session.status === 'accepted' && (
-                    <Button size="sm" variant="outline">
+                    <Button size="sm" variant="outline" onClick={() => handleOpenChat(session)}>
                       <MessageSquare className="h-4 w-4 mr-2" />
                       Open Chat
                     </Button>
