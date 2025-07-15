@@ -11,7 +11,7 @@ serve(async (req) => {
   }
 
   try {
-    const apiKey = Deno.env.get('GOOGLE_MAPS_API_KEY');
+    const apiKey = Deno.env.get('Google Maps API Key');
     
     if (!apiKey) {
       return new Response(JSON.stringify({ error: 'Google Maps API key not configured' }), {
