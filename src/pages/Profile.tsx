@@ -11,6 +11,7 @@ import { ArrowLeft, Plus, X, Save } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import UniversityMapPicker from "@/components/UniversityMapPicker";
 
 interface ProfileData {
   full_name: string;
@@ -215,25 +216,45 @@ const Profile = () => {
               </Select>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <Label htmlFor="university">University</Label>
+            <div>
+              <Label htmlFor="university">University</Label>
+              <div className="space-y-2">
+                {profile.university ? (
+                  <div className="p-4 border rounded-md bg-muted/50">
+                    <p className="text-sm text-muted-foreground">Selected University:</p>
+                    <p className="font-medium text-primary">{profile.university}</p>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="mt-2"
+                      onClick={() => setProfile(prev => ({ ...prev, university: "" }))}
+                    >
+                      Change Selection
+                    </Button>
+                  </div>
+                ) : (
+                  <UniversityMapPicker
+                    selectedUniversity={profile.university}
+                    onUniversitySelect={(university) => setProfile(prev => ({ ...prev, university }))}
+                  />
+                )}
                 <Input
-                  id="university"
                   value={profile.university}
                   onChange={(e) => setProfile(prev => ({ ...prev, university: e.target.value }))}
-                  placeholder="Enter your university name"
+                  placeholder="Or type university name manually"
+                  className="text-sm"
                 />
               </div>
-              <div>
-                <Label htmlFor="major">Major</Label>
-                <Input
-                  id="major"
-                  value={profile.major}
-                  onChange={(e) => setProfile(prev => ({ ...prev, major: e.target.value }))}
-                  placeholder="Enter your major"
-                />
-              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="major">Major</Label>
+              <Input
+                id="major"
+                value={profile.major}
+                onChange={(e) => setProfile(prev => ({ ...prev, major: e.target.value }))}
+                placeholder="Enter your major"
+              />
             </div>
 
             <div>
