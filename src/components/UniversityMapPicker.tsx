@@ -4,6 +4,8 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
+import { toast } from '@/hooks/use-toast';
 
 declare global {
   interface Window {
@@ -25,6 +27,111 @@ const UniversityMapPicker: React.FC<UniversityMapPickerProps> = ({
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [markers, setMarkers] = useState<google.maps.Marker[]>([]);
+  const [placesService, setPlacesService] = useState<google.maps.places.PlacesService | null>(null);
+  const { user } = useAuth();
+
+  const clearMarkers = () => {
+    markers.forEach(marker => marker.setMap(null));
+    setMarkers([]);
+  };
+
+  const searchUniversities = (query: string, service: google.maps.places.PlacesService, mapInstance: google.maps.Map) => {
+    console.log('Searching for:', query);
+    
+    const request = {
+      query: query,
+      fields: ['name', 'geometry', 'place_id', 'formatted_address'],
+    };
+
+    service.textSearch(request, (results, status) => {
+      if (status === google.maps.places.PlacesServiceStatus.OK && results) {
+        clearMarkers();
+        
+        const newMarkers: google.maps.Marker[] = [];
+        
+        results.forEach((place) => {
+          if (place.geometry?.location && place.name) {
+            const marker = new google.maps.Marker({
+              position: place.geometry.location,
+              map: mapInstance,
+              title: place.name,
+              icon: {
+                url: 'https://maps.google.com/mapfiles/ms/icons/blue-dot.png',
+                scaledSize: new google.maps.Size(32, 32),
+              }
+            });
+
+            newMarkers.push(marker);
+
+            // Add info window
+            const infoWindow = new google.maps.InfoWindow({
+              content: `
+                <div style="padding: 8px;">
+                  <h4 style="margin: 0 0 4px 0; font-weight: bold;">${place.name}</h4>
+                  <p style="margin: 0; font-size: 12px; color: #666;">${place.formatted_address || ''}</p>
+                  <button 
+                    onclick="window.selectUniversity('${place.name}')" 
+                    style="margin-top: 8px; padding: 4px 8px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px;">
+                    Select This University
+                  </button>
+                </div>
+              `
+            });
+
+            marker.addListener('click', () => {
+              infoWindow.open(mapInstance, marker);
+            });
+          }
+        });
+        
+        setMarkers(newMarkers);
+      }
+    });
+  };
+
+  const handleUniversitySelect = async (universityName: string) => {
+    console.log('University selected:', universityName);
+    
+    if (user) {
+      try {
+        const { error } = await supabase
+          .from('profiles')
+          .update({ university: universityName })
+          .eq('user_id', user.id);
+        
+        if (error) {
+          console.error('Error updating profile:', error);
+          toast({
+            title: "Error",
+            description: "Failed to save university selection",
+            variant: "destructive"
+          });
+        } else {
+          toast({
+            title: "Success",
+            description: `University set to ${universityName}`,
+          });
+        }
+      } catch (error) {
+        console.error('Error updating profile:', error);
+        toast({
+          title: "Error",
+          description: "Failed to save university selection",
+          variant: "destructive"
+        });
+      }
+    }
+    
+    onUniversitySelect(universityName);
+  };
+
+  const handleSearch = () => {
+    if (searchQuery.trim() && placesService && map) {
+      searchUniversities(searchQuery, placesService, map);
+    }
+  };
 
   const fetchApiKeyAndInitialize = async () => {
     try {
@@ -101,58 +208,15 @@ const UniversityMapPicker: React.FC<UniversityMapPickerProps> = ({
       setMap(mapInstance);
 
       // Add Places service for university search
-      const placesService = new google.maps.places.PlacesService(mapInstance);
+      const placesServiceInstance = new google.maps.places.PlacesService(mapInstance);
+      setPlacesService(placesServiceInstance);
       
-      // Search for universities in Indonesia
-      const request = {
-        query: 'university Indonesia',
-        fields: ['name', 'geometry', 'place_id', 'formatted_address'],
-      };
-
-      placesService.textSearch(request, (results, status) => {
-        if (status === google.maps.places.PlacesServiceStatus.OK && results) {
-          results.forEach((place) => {
-            if (place.geometry?.location && place.name) {
-              const marker = new google.maps.Marker({
-                position: place.geometry.location,
-                map: mapInstance,
-                title: place.name,
-                icon: {
-                  url: 'https://maps.google.com/mapfiles/ms/icons/blue-dot.png',
-                  scaledSize: new google.maps.Size(32, 32),
-                }
-              });
-
-              marker.addListener('click', () => {
-                onUniversitySelect(place.name || '');
-              });
-
-              // Add info window
-              const infoWindow = new google.maps.InfoWindow({
-                content: `
-                  <div style="padding: 8px;">
-                    <h4 style="margin: 0 0 4px 0; font-weight: bold;">${place.name}</h4>
-                    <p style="margin: 0; font-size: 12px; color: #666;">${place.formatted_address || ''}</p>
-                    <button 
-                      onclick="window.selectUniversity('${place.name}')" 
-                      style="margin-top: 8px; padding: 4px 8px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px;">
-                      Select This University
-                    </button>
-                  </div>
-                `
-              });
-
-              marker.addListener('click', () => {
-                infoWindow.open(mapInstance, marker);
-              });
-            }
-          });
-        }
-      });
+      // Search for universities in Indonesia initially
+      searchUniversities('university Indonesia', placesServiceInstance, mapInstance);
 
       // Global function for info window button clicks
       (window as any).selectUniversity = (name: string) => {
-        onUniversitySelect(name);
+        handleUniversitySelect(name);
       };
 
       setError('');
@@ -195,14 +259,32 @@ const UniversityMapPicker: React.FC<UniversityMapPickerProps> = ({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-4">
+      <div className="flex gap-2">
+        <Input
+          placeholder="Search for a university..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          onKeyPress={(e) => {
+            if (e.key === 'Enter') {
+              handleSearch();
+            }
+          }}
+          className="flex-1"
+        />
+        <Button onClick={handleSearch} disabled={!searchQuery.trim()}>
+          Search
+        </Button>
+      </div>
+      
       <div 
         ref={mapRef} 
         className="w-full h-64 border rounded-md"
         style={{ minHeight: '256px' }}
       />
+      
       <p className="text-xs text-muted-foreground">
-        Click on any university marker to select it. Blue markers represent universities.
+        Search for universities above or click on any university marker to select it. Blue markers represent universities.
       </p>
     </div>
   );
