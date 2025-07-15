@@ -58,8 +58,23 @@ const UniversityMapPicker: React.FC<UniversityMapPickerProps> = ({
 
   const initializeMap = async (key: string) => {
     console.log('initializeMap called with key:', key ? 'key provided' : 'no key');
-    if (!mapRef.current || !key) {
-      console.error('Missing mapRef or key:', { mapRef: !!mapRef.current, key: !!key });
+    
+    // Wait for mapRef to be available
+    if (!mapRef.current) {
+      console.log('MapRef not available yet, retrying in 100ms...');
+      setTimeout(() => {
+        if (mapRef.current) {
+          initializeMap(key);
+        } else {
+          console.error('MapRef still not available after retry');
+          setError('Failed to initialize map container');
+        }
+      }, 100);
+      return;
+    }
+    
+    if (!key) {
+      console.error('No API key provided');
       return;
     }
 
