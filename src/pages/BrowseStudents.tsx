@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -159,8 +159,15 @@ const BrowseStudents = () => {
             <Card key={profile.id} className="hover:shadow-lg transition-shadow">
               <CardHeader className="pb-3">
                 <div className="flex items-start space-x-3">
-                  <Avatar className="h-12 w-12">
-                    <AvatarFallback className="bg-primary text-primary-foreground">
+                  <Avatar className="h-16 w-16">
+                    {profile.avatar_url && (
+                      <AvatarImage 
+                        src={profile.avatar_url} 
+                        alt={profile.full_name}
+                        className="object-cover"
+                      />
+                    )}
+                    <AvatarFallback className="bg-primary text-primary-foreground text-lg">
                       {getInitials(profile.full_name)}
                     </AvatarFallback>
                   </Avatar>
