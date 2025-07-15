@@ -100,6 +100,8 @@ const Profile = () => {
           user_id: user.id,
           email: user.email!,
           ...profile,
+        }, {
+          onConflict: 'user_id'
         });
 
       if (error) throw error;
