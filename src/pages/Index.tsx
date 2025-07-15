@@ -1,12 +1,17 @@
+import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Navigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Users, MessageSquare, Calendar, Shield, Star, ArrowRight } from "lucide-react";
+import UniversityMapPicker from "@/components/UniversityMapPicker";
 
 const Index = () => {
   const { user, loading } = useAuth();
+
+  // Test state for map picker
+  const [selectedUniversity, setSelectedUniversity] = useState("");
 
   // Redirect to dashboard if already logged in
   if (loading) {
@@ -130,6 +135,28 @@ const Index = () => {
               <p className="text-muted-foreground">Study Sessions</p>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Test Map Section */}
+      <section className="container mx-auto px-4 py-16">
+        <div className="text-center mb-12">
+          <h2 className="text-3xl font-bold mb-4">Test University Map</h2>
+          <p className="text-muted-foreground max-w-2xl mx-auto">
+            Testing the Google Maps integration for university selection.
+          </p>
+        </div>
+        
+        <div className="max-w-2xl mx-auto">
+          <UniversityMapPicker
+            selectedUniversity={selectedUniversity}
+            onUniversitySelect={setSelectedUniversity}
+          />
+          {selectedUniversity && (
+            <div className="mt-4 p-4 border rounded-md bg-muted">
+              <p className="font-medium">Selected: {selectedUniversity}</p>
+            </div>
+          )}
         </div>
       </section>
 
