@@ -46,18 +46,45 @@ const Messages = () => {
     if (!user) return;
 
     try {
-      const { data, error } = await supabase
+      // First fetch the study sessions
+      const { data: sessionsData, error: sessionsError } = await supabase
         .from('study_sessions')
-        .select(`
-          *,
-          requester_profile:profiles!requester_id(full_name, university, major),
-          helper_profile:profiles!helper_id(full_name, university, major)
-        `)
+        .select('*')
         .or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`)
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
-      setSessions((data || []) as unknown as StudySession[]);
+      if (sessionsError) throw sessionsError;
+
+      if (!sessionsData || sessionsData.length === 0) {
+        setSessions([]);
+        return;
+      }
+
+      // Get all unique user IDs
+      const userIds = [...new Set([
+        ...sessionsData.map(session => session.requester_id),
+        ...sessionsData.map(session => session.helper_id)
+      ])];
+
+      // Fetch profiles for all users
+      const { data: profilesData, error: profilesError } = await supabase
+        .from('profiles')
+        .select('user_id, full_name, university, major')
+        .in('user_id', userIds);
+
+      if (profilesError) throw profilesError;
+
+      // Create a map of user_id to profile for quick lookup
+      const profileMap = new Map(profilesData?.map(profile => [profile.user_id, profile]) || []);
+
+      // Combine sessions with profile data
+      const sessionsWithProfiles = sessionsData.map(session => ({
+        ...session,
+        requester_profile: profileMap.get(session.requester_id) || null,
+        helper_profile: profileMap.get(session.helper_id) || null
+      }));
+
+      setSessions(sessionsWithProfiles as StudySession[]);
     } catch (error) {
       console.error('Error fetching sessions:', error);
       toast({
