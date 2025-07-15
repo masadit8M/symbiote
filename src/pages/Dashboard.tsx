@@ -95,7 +95,7 @@ const Dashboard = () => {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button className="w-full">
+              <Button className="w-full" onClick={() => navigate("/browse-students")}>
                 Browse Students
               </Button>
             </CardContent>
@@ -112,7 +112,7 @@ const Dashboard = () => {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button variant="outline" className="w-full">
+              <Button variant="outline" className="w-full" onClick={() => navigate("/messages")}>
                 View Messages
               </Button>
             </CardContent>
@@ -129,7 +129,7 @@ const Dashboard = () => {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button variant="outline" className="w-full">
+              <Button variant="outline" className="w-full" onClick={() => navigate("/schedule")}>
                 View Schedule
               </Button>
             </CardContent>
@@ -149,7 +149,7 @@ const Dashboard = () => {
               <div className="text-sm text-orange-700">
                 Add your university, major, and areas of expertise to get started
               </div>
-              <Button>
+              <Button onClick={() => navigate("/profile")}>
                 Complete Profile
               </Button>
             </div>
