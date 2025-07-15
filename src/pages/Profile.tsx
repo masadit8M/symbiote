@@ -219,7 +219,7 @@ const Profile = () => {
             <div>
               <Label htmlFor="university">University</Label>
               <div className="space-y-2">
-                {profile.university ? (
+                {profile.university && profile.university.trim() !== "" ? (
                   <div className="p-4 border rounded-md bg-muted/50">
                     <p className="text-sm text-muted-foreground">Selected University:</p>
                     <p className="font-medium text-primary">{profile.university}</p>

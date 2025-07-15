@@ -20,6 +20,7 @@ const UniversityMapPicker: React.FC<UniversityMapPickerProps> = ({
   selectedUniversity,
   onUniversitySelect,
 }) => {
+  console.log('UniversityMapPicker component mounted');
   const mapRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const [loading, setLoading] = useState(true);
@@ -147,8 +148,11 @@ const UniversityMapPicker: React.FC<UniversityMapPickerProps> = ({
   };
 
   useEffect(() => {
+    console.log('useEffect triggered in UniversityMapPicker');
     fetchApiKeyAndInitialize();
   }, []);
+
+  console.log('Rendering UniversityMapPicker - loading:', loading, 'error:', error);
 
   if (loading) {
     return (
