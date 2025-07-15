@@ -3,6 +3,7 @@ import { Loader } from '@googlemaps/js-api-loader';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { supabase } from '@/integrations/supabase/client';
 
 declare global {
   interface Window {
@@ -20,10 +21,33 @@ const UniversityMapPicker: React.FC<UniversityMapPickerProps> = ({
   onUniversitySelect,
 }) => {
   const mapRef = useRef<HTMLDivElement>(null);
-  const [apiKey, setApiKey] = useState('');
   const [map, setMap] = useState<google.maps.Map | null>(null);
-  const [needsApiKey, setNeedsApiKey] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const fetchApiKeyAndInitialize = async () => {
+    try {
+      setLoading(true);
+      setError('');
+      
+      const { data, error: functionError } = await supabase.functions.invoke('get-maps-api-key');
+      
+      if (functionError) {
+        throw new Error(functionError.message);
+      }
+      
+      if (!data?.apiKey) {
+        throw new Error('API key not available');
+      }
+      
+      await initializeMap(data.apiKey);
+    } catch (error) {
+      console.error('Error fetching API key:', error);
+      setError('Failed to load map. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const initializeMap = async (key: string) => {
     if (!mapRef.current || !key) return;
@@ -100,63 +124,38 @@ const UniversityMapPicker: React.FC<UniversityMapPickerProps> = ({
         onUniversitySelect(name);
       };
 
-      setNeedsApiKey(false);
       setError('');
     } catch (err) {
       console.error('Error loading Google Maps:', err);
-      setError('Failed to load Google Maps. Please check your API key.');
+      setError('Failed to load Google Maps.');
     }
   };
 
-  const handleApiKeySubmit = () => {
-    if (apiKey.trim()) {
-      initializeMap(apiKey.trim());
-    }
-  };
+  useEffect(() => {
+    fetchApiKeyAndInitialize();
+  }, []);
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      handleApiKeySubmit();
-    }
-  };
-
-  if (needsApiKey) {
+  if (loading) {
     return (
       <div className="space-y-4">
-        <Alert>
+        <div className="w-full h-64 rounded-md border bg-muted flex items-center justify-center">
+          <p className="text-muted-foreground">Loading map...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-4">
+        <Alert variant="destructive">
           <AlertDescription>
-            To use the university map picker, please enter your Google Maps API key below. 
-            You can get one from{' '}
-            <a 
-              href="https://developers.google.com/maps/documentation/javascript/get-api-key" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="text-primary underline"
-            >
-              Google Cloud Console
-            </a>
-            .
+            {error}
           </AlertDescription>
         </Alert>
-        
-        <div className="flex space-x-2">
-          <Input
-            type="password"
-            placeholder="Enter Google Maps API Key"
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            onKeyDown={handleKeyPress}
-          />
-          <Button onClick={handleApiKeySubmit} disabled={!apiKey.trim()}>
-            Load Map
-          </Button>
-        </div>
-        
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+        <Button onClick={fetchApiKeyAndInitialize}>
+          Retry
+        </Button>
       </div>
     );
   }
