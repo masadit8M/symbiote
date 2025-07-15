@@ -49,7 +49,7 @@ const Auth = () => {
           title: "Welcome back!",
           description: "You have successfully signed in.",
         });
-        navigate("/");
+        navigate("/onboarding");
       }
     } catch (err) {
       setError("An unexpected error occurred");
