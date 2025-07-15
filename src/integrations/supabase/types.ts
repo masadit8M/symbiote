@@ -14,7 +14,261 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      messages: {
+        Row: {
+          content: string
+          created_at: string
+          file_url: string | null
+          id: string
+          sender_id: string
+          session_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          file_url?: string | null
+          id?: string
+          sender_id: string
+          session_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          file_url?: string | null
+          id?: string
+          sender_id?: string
+          session_id?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          age: number | null
+          available_hours: Json | null
+          avatar_url: string | null
+          bio: string | null
+          created_at: string
+          email: string
+          expertise_areas: string[] | null
+          full_name: string
+          gender: Database["public"]["Enums"]["gender_type"] | null
+          id: string
+          is_verified: boolean | null
+          location_address: string | null
+          location_lat: number | null
+          location_lng: number | null
+          major: string
+          preferred_meeting_type:
+            | Database["public"]["Enums"]["meeting_type"]
+            | null
+          university: string
+          updated_at: string
+          user_id: string
+          year_of_study: number | null
+        }
+        Insert: {
+          age?: number | null
+          available_hours?: Json | null
+          avatar_url?: string | null
+          bio?: string | null
+          created_at?: string
+          email: string
+          expertise_areas?: string[] | null
+          full_name: string
+          gender?: Database["public"]["Enums"]["gender_type"] | null
+          id?: string
+          is_verified?: boolean | null
+          location_address?: string | null
+          location_lat?: number | null
+          location_lng?: number | null
+          major: string
+          preferred_meeting_type?:
+            | Database["public"]["Enums"]["meeting_type"]
+            | null
+          university: string
+          updated_at?: string
+          user_id: string
+          year_of_study?: number | null
+        }
+        Update: {
+          age?: number | null
+          available_hours?: Json | null
+          avatar_url?: string | null
+          bio?: string | null
+          created_at?: string
+          email?: string
+          expertise_areas?: string[] | null
+          full_name?: string
+          gender?: Database["public"]["Enums"]["gender_type"] | null
+          id?: string
+          is_verified?: boolean | null
+          location_address?: string | null
+          location_lat?: number | null
+          location_lng?: number | null
+          major?: string
+          preferred_meeting_type?:
+            | Database["public"]["Enums"]["meeting_type"]
+            | null
+          university?: string
+          updated_at?: string
+          user_id?: string
+          year_of_study?: number | null
+        }
+        Relationships: []
+      }
+      reports: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          reason: string
+          reported_id: string
+          reporter_id: string
+          status: Database["public"]["Enums"]["report_status"] | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          reason: string
+          reported_id: string
+          reporter_id: string
+          status?: Database["public"]["Enums"]["report_status"] | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          reason?: string
+          reported_id?: string
+          reporter_id?: string
+          status?: Database["public"]["Enums"]["report_status"] | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      reviews: {
+        Row: {
+          comment: string | null
+          created_at: string
+          id: string
+          rating: number
+          reviewed_id: string
+          reviewer_id: string
+          session_id: string
+        }
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          rating: number
+          reviewed_id: string
+          reviewer_id: string
+          session_id: string
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          rating?: number
+          reviewed_id?: string
+          reviewer_id?: string
+          session_id?: string
+        }
+        Relationships: []
+      }
+      study_locations: {
+        Row: {
+          address: string
+          created_at: string
+          id: string
+          is_verified: boolean | null
+          lat: number
+          lng: number
+          name: string
+          type: string
+          university: string | null
+        }
+        Insert: {
+          address: string
+          created_at?: string
+          id?: string
+          is_verified?: boolean | null
+          lat: number
+          lng: number
+          name: string
+          type: string
+          university?: string | null
+        }
+        Update: {
+          address?: string
+          created_at?: string
+          id?: string
+          is_verified?: boolean | null
+          lat?: number
+          lng?: number
+          name?: string
+          type?: string
+          university?: string | null
+        }
+        Relationships: []
+      }
+      study_sessions: {
+        Row: {
+          created_at: string
+          description: string | null
+          duration_minutes: number | null
+          helper_id: string
+          id: string
+          location_address: string | null
+          location_lat: number | null
+          location_lng: number | null
+          meeting_type: Database["public"]["Enums"]["meeting_type"]
+          requester_id: string
+          scheduled_at: string | null
+          status: Database["public"]["Enums"]["session_status"] | null
+          subject: string
+          updated_at: string
+          virtual_meeting_url: string | null
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          duration_minutes?: number | null
+          helper_id: string
+          id?: string
+          location_address?: string | null
+          location_lat?: number | null
+          location_lng?: number | null
+          meeting_type: Database["public"]["Enums"]["meeting_type"]
+          requester_id: string
+          scheduled_at?: string | null
+          status?: Database["public"]["Enums"]["session_status"] | null
+          subject: string
+          updated_at?: string
+          virtual_meeting_url?: string | null
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          duration_minutes?: number | null
+          helper_id?: string
+          id?: string
+          location_address?: string | null
+          location_lat?: number | null
+          location_lng?: number | null
+          meeting_type?: Database["public"]["Enums"]["meeting_type"]
+          requester_id?: string
+          scheduled_at?: string | null
+          status?: Database["public"]["Enums"]["session_status"] | null
+          subject?: string
+          updated_at?: string
+          virtual_meeting_url?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -23,7 +277,10 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      gender_type: "male" | "female" | "non_binary" | "prefer_not_to_say"
+      meeting_type: "in_person" | "virtual" | "both"
+      report_status: "pending" | "reviewed" | "resolved"
+      session_status: "pending" | "accepted" | "completed" | "cancelled"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +407,11 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      gender_type: ["male", "female", "non_binary", "prefer_not_to_say"],
+      meeting_type: ["in_person", "virtual", "both"],
+      report_status: ["pending", "reviewed", "resolved"],
+      session_status: ["pending", "accepted", "completed", "cancelled"],
+    },
   },
 } as const
