@@ -81,64 +81,39 @@ export const useUnreadMessages = () => {
   };
 
   const clearAllNotifications = async () => {
-    if (!user) {
-      console.log('No user available for clearing notifications');
-      return;
-    }
+    if (!user) return;
 
     try {
-      console.log('🟡 Starting clearAllNotifications for user:', user.id);
-      
-      // First, let's see what unread messages exist
-      const { data: unreadMessages, error: selectError } = await supabase
-        .from('messages')
-        .select('id, content, sender_id, session_id, read_at')
-        .neq('sender_id', user.id)
-        .is('read_at', null);
+      // Get all sessions where the user is involved
+      const { data: sessions, error: sessionsError } = await supabase
+        .from('study_sessions')
+        .select('id')
+        .or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`);
 
-      if (selectError) {
-        console.error('❌ Error selecting unread messages:', selectError);
-        return;
-      }
-
-      console.log('📝 Found unread messages:', unreadMessages);
-
-      if (!unreadMessages || unreadMessages.length === 0) {
-        console.log('✅ No unread messages found');
+      if (sessionsError || !sessions || sessions.length === 0) {
         setUnreadCount(0);
         return;
       }
 
-      // Immediately update the local count to 0 for instant UI feedback
-      setUnreadCount(0);
-      
-      // Try to update messages one by one to see which ones fail
-      const messageIds = unreadMessages.map(m => m.id);
-      console.log('🎯 Attempting to update message IDs:', messageIds);
-      
-      const { data: updatedData, error: updateError } = await supabase
+      const sessionIds = sessions.map(s => s.id);
+
+      // Update all unread messages in user's sessions (not sent by the current user)
+      const { error: updateError } = await supabase
         .from('messages')
         .update({ read_at: new Date().toISOString() })
-        .in('id', messageIds)
-        .select('id, content, read_at');
+        .in('session_id', sessionIds)
+        .neq('sender_id', user.id)
+        .is('read_at', null);
 
       if (updateError) {
-        console.error('❌ Error updating messages:', updateError);
-        // Reset count on error
-        await fetchUnreadCount();
+        console.error('Error marking messages as read:', updateError);
         return;
       }
 
-      console.log('✅ Successfully updated messages:', updatedData);
-      console.log(`📊 Updated ${updatedData?.length || 0} out of ${messageIds.length} messages`);
-      
-      // Immediately refresh to see the real count
-      await fetchUnreadCount();
-
+      // Update the local count immediately
+      setUnreadCount(0);
     } catch (error) {
-      console.error('❌ Error in clearAllNotifications:', error);
-      // Reset count on error
-      await fetchUnreadCount();
+      console.error('Error in clearAllNotifications:', error);
     }
   };
 
