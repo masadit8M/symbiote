@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 
 const MessageNotification = () => {
-  const { unreadCount, loading, refreshCount } = useUnreadMessages();
+  const { unreadCount, loading, clearAllNotifications } = useUnreadMessages();
   const { user } = useAuth();
   const { toast } = useToast();
 
@@ -21,46 +21,12 @@ const MessageNotification = () => {
       return;
     }
 
-    try {
-      console.log('🔴 STARTING MARK ALL READ');
-      console.log('User ID:', user.id);
-
-      // Direct database update - mark ALL unread messages as read
-      const { data, error } = await supabase
-        .from('messages')
-        .update({ read_at: new Date().toISOString() })
-        .neq('sender_id', user.id)
-        .is('read_at', null)
-        .select('id, content');
-
-      if (error) {
-        console.error('❌ Database error:', error);
-        toast({
-          title: "Error",
-          description: "Failed to mark messages as read",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      console.log('✅ Updated messages:', data);
-      
-      toast({
-        title: "Success",
-        description: `Marked ${data?.length || 0} messages as read`,
-      });
-
-      // Refresh the count
-      await refreshCount();
-
-    } catch (error) {
-      console.error('❌ Function error:', error);
-      toast({
-        title: "Error",
-        description: "Something went wrong",
-        variant: "destructive",
-      });
-    }
+    await clearAllNotifications();
+    
+    toast({
+      title: "Success",
+      description: "All messages marked as read",
+    });
   };
 
   if (loading || unreadCount === 0) {
