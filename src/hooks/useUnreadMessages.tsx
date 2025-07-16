@@ -89,16 +89,38 @@ export const useUnreadMessages = () => {
     try {
       console.log('🟡 Starting clearAllNotifications for user:', user.id);
       
+      // First, let's see what unread messages exist
+      const { data: unreadMessages, error: selectError } = await supabase
+        .from('messages')
+        .select('id, content, sender_id, session_id, read_at')
+        .neq('sender_id', user.id)
+        .is('read_at', null);
+
+      if (selectError) {
+        console.error('❌ Error selecting unread messages:', selectError);
+        return;
+      }
+
+      console.log('📝 Found unread messages:', unreadMessages);
+
+      if (!unreadMessages || unreadMessages.length === 0) {
+        console.log('✅ No unread messages found');
+        setUnreadCount(0);
+        return;
+      }
+
       // Immediately update the local count to 0 for instant UI feedback
       setUnreadCount(0);
       
-      // Direct update all unread messages not sent by this user
+      // Try to update messages one by one to see which ones fail
+      const messageIds = unreadMessages.map(m => m.id);
+      console.log('🎯 Attempting to update message IDs:', messageIds);
+      
       const { data: updatedData, error: updateError } = await supabase
         .from('messages')
         .update({ read_at: new Date().toISOString() })
-        .neq('sender_id', user.id)
-        .is('read_at', null)
-        .select('id, content');
+        .in('id', messageIds)
+        .select('id, content, read_at');
 
       if (updateError) {
         console.error('❌ Error updating messages:', updateError);
@@ -108,13 +130,10 @@ export const useUnreadMessages = () => {
       }
 
       console.log('✅ Successfully updated messages:', updatedData);
-      console.log(`📊 Updated ${updatedData?.length || 0} messages`);
+      console.log(`📊 Updated ${updatedData?.length || 0} out of ${messageIds.length} messages`);
       
-      // Verify the count is now 0
-      setTimeout(async () => {
-        console.log('🔄 Verifying count is now 0...');
-        await fetchUnreadCount();
-      }, 1000);
+      // Immediately refresh to see the real count
+      await fetchUnreadCount();
 
     } catch (error) {
       console.error('❌ Error in clearAllNotifications:', error);
