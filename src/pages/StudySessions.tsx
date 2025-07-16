@@ -9,14 +9,14 @@ import { Input } from "@/components/ui/input";
 interface StudySession {
   id: string;
   subject: string;
-  status: string;
+  status: 'pending' | 'accepted' | 'completed' | 'cancelled';
   scheduled_at: string | null;
   helper_id: string;
   requester_id: string;
-  price_type?: 'free' | 'fixed' | 'custom';
+  price_type?: string;
   price_amount?: number;
   proposed_by?: string;
-  negotiation_log?: any[];
+  negotiation_log?: any;
 }
 
 const StudySessions = () => {
@@ -80,19 +80,38 @@ const StudySessions = () => {
   };
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold mb-4">Study Sessions</h1>
-      <Button className="mb-4" onClick={() => navigate('/browse-students')}>
-        + Create New Session
-      </Button>
-      {loading ? (
-        <div>Loading...</div>
-      ) : sessions.length === 0 ? (
-        <div>No sessions found.</div>
-      ) : (
-        <div className="space-y-4">
-          {sessions.map(session => (
-            <Card key={session.id}>
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="border-b bg-card">
+        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <Button variant="ghost" onClick={() => navigate("/dashboard")}>
+              ← Back to Dashboard
+            </Button>
+            <h1 className="text-2xl font-bold text-primary">Study Sessions</h1>
+          </div>
+        </div>
+      </header>
+
+      <div className="container mx-auto px-4 py-8">
+        <Button className="mb-4" onClick={() => navigate('/browse-students')}>
+          + Create New Session
+        </Button>
+        {loading ? (
+          <div className="flex items-center justify-center min-h-[200px]">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+          </div>
+        ) : sessions.length === 0 ? (
+          <div className="text-center py-8">
+            <p className="text-muted-foreground mb-4">No sessions found.</p>
+            <Button onClick={() => navigate('/browse-students')}>
+              Browse Students to Start
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {sessions.map(session => (
+              <Card key={session.id}>
               <CardHeader>
                 <CardTitle>{session.subject}</CardTitle>
                 <CardDescription>
@@ -145,9 +164,10 @@ const StudySessions = () => {
                 )}
               </CardContent>
             </Card>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 };
