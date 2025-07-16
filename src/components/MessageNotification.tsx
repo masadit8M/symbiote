@@ -1,10 +1,20 @@
-import { Mail, X } from "lucide-react";
+import { Mail, Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useUnreadMessages } from "@/hooks/useUnreadMessages";
+import { useToast } from "@/hooks/use-toast";
 
 const MessageNotification = () => {
   const { unreadCount, loading, clearAllNotifications } = useUnreadMessages();
+  const { toast } = useToast();
+
+  const handleMarkAllRead = async () => {
+    await clearAllNotifications();
+    toast({
+      title: "Messages marked as read",
+      description: "All unread messages have been marked as read",
+    });
+  };
 
   if (loading || unreadCount === 0) {
     return (
@@ -15,7 +25,7 @@ const MessageNotification = () => {
   }
 
   return (
-    <div className="relative flex items-center space-x-2">
+    <div className="relative flex items-center space-x-1">
       <div className="relative">
         <Mail className="h-5 w-5" />
         <Badge 
@@ -27,12 +37,13 @@ const MessageNotification = () => {
       </div>
       <Button
         size="sm"
-        variant="ghost"
-        onClick={clearAllNotifications}
-        className="h-6 w-6 p-0"
-        title="Mark all as read"
+        variant="outline"
+        onClick={handleMarkAllRead}
+        className="h-7 px-2 text-xs"
+        title="Mark all messages as read"
       >
-        <X className="h-3 w-3" />
+        <Check className="h-3 w-3 mr-1" />
+        Read All
       </Button>
     </div>
   );

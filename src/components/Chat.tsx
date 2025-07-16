@@ -46,24 +46,20 @@ const Chat = ({ sessionId, partnerName, onBack }: ChatProps) => {
     scrollToBottom();
   }, [messages]);
 
-  // Mark messages as read when chat component mounts
+  // Mark messages as read when chat opens AND when new messages arrive
   useEffect(() => {
     if (user && sessionId) {
-      console.log('Chat opened for session:', sessionId);
-      markAllAsRead(sessionId);
-    }
-  }, [sessionId, user]);
-
-  // Also mark as read when new messages arrive
-  useEffect(() => {
-    if (user && sessionId && messages.length > 0) {
-      const timer = setTimeout(() => {
-        markAllAsRead(sessionId);
-      }, 2000);
+      console.log('Marking messages as read for session:', sessionId);
+      
+      // Wait a bit to ensure messages are loaded, then mark as read
+      const timer = setTimeout(async () => {
+        await markAllAsRead(sessionId);
+        console.log('Messages marked as read');
+      }, 1500);
       
       return () => clearTimeout(timer);
     }
-  }, [messages.length, sessionId, user]);
+  }, [sessionId, user, messages.length]);
 
   const scrollToBottom = () => {
     if (scrollAreaRef.current) {
