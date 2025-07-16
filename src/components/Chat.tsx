@@ -150,20 +150,30 @@ const Chat = ({ sessionId, partnerName, onBack }: ChatProps) => {
 
   const sendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMessage.trim() || !user) return;
+    if (!newMessage.trim() || !user) {
+      console.log('Cannot send message - no content or user:', { newMessage: newMessage.trim(), user: user?.id });
+      return;
+    }
 
     setSending(true);
     try {
-      const { error } = await supabase
+      console.log('Sending message:', { sessionId, senderId: user.id, content: newMessage.trim() });
+      
+      const { data, error } = await supabase
         .from('messages')
         .insert({
           session_id: sessionId,
           sender_id: user.id,
           content: newMessage.trim(),
-        });
+        })
+        .select();
 
-      if (error) throw error;
+      if (error) {
+        console.error('Supabase error:', error);
+        throw error;
+      }
 
+      console.log('Message sent successfully:', data);
       setNewMessage("");
     } catch (error) {
       console.error('Error sending message:', error);
