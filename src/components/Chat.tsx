@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, ArrowLeft } from "lucide-react";
+import { Send, ArrowLeft, Paperclip, FileText, Image as ImageIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -15,6 +15,7 @@ interface Message {
   content: string;
   sender_id: string;
   created_at: string;
+  file_url?: string | null;
   sender_profile?: {
     full_name: string;
     avatar_url: string | null;
@@ -35,7 +36,10 @@ const Chat = ({ sessionId, partnerName, onBack }: ChatProps) => {
   const [newMessage, setNewMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetchMessages();
@@ -165,23 +169,94 @@ const Chat = ({ sessionId, partnerName, onBack }: ChatProps) => {
     };
   };
 
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      // Check file size (max 10MB)
+      if (file.size > 10 * 1024 * 1024) {
+        toast({
+          title: "File too large",
+          description: "Please select a file smaller than 10MB",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      // Check file type
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'application/pdf'];
+      if (!allowedTypes.includes(file.type)) {
+        toast({
+          title: "Unsupported file type",
+          description: "Please select an image (JPEG, PNG, GIF) or PDF file",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      setSelectedFile(file);
+    }
+  };
+
+  const uploadFile = async (file: File): Promise<string | null> => {
+    try {
+      setUploading(true);
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${sessionId}/${Date.now()}.${fileExt}`;
+      
+      const { data, error } = await supabase.storage
+        .from('chat-attachments')
+        .upload(fileName, file);
+
+      if (error) throw error;
+
+      // Get public URL
+      const { data: { publicUrl } } = supabase.storage
+        .from('chat-attachments')
+        .getPublicUrl(fileName);
+
+      return publicUrl;
+    } catch (error) {
+      console.error('Error uploading file:', error);
+      toast({
+        title: "Upload failed",
+        description: "Failed to upload file",
+        variant: "destructive",
+      });
+      return null;
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const sendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMessage.trim() || !user) {
-      console.log('Cannot send message - no content or user:', { newMessage: newMessage.trim(), user: user?.id });
+    if ((!newMessage.trim() && !selectedFile) || !user) {
+      console.log('Cannot send message - no content or user:', { newMessage: newMessage.trim(), selectedFile, user: user?.id });
       return;
     }
 
     setSending(true);
     try {
-      console.log('Sending message:', { sessionId, senderId: user.id, content: newMessage.trim() });
+      let fileUrl = null;
+      
+      // Upload file if selected
+      if (selectedFile) {
+        fileUrl = await uploadFile(selectedFile);
+        if (!fileUrl) {
+          setSending(false);
+          return;
+        }
+      }
+
+      console.log('Sending message:', { sessionId, senderId: user.id, content: newMessage.trim(), fileUrl });
       
       const { data, error } = await supabase
         .from('messages')
         .insert({
           session_id: sessionId,
           sender_id: user.id,
-          content: newMessage.trim(),
+          content: newMessage.trim() || (selectedFile ? `Sent ${selectedFile.type.startsWith('image/') ? 'an image' : 'a file'}` : ''),
+          file_url: fileUrl,
         })
         .select();
 
@@ -192,6 +267,10 @@ const Chat = ({ sessionId, partnerName, onBack }: ChatProps) => {
 
       console.log('Message sent successfully:', data);
       setNewMessage("");
+      setSelectedFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     } catch (error) {
       console.error('Error sending message:', error);
       toast({
@@ -262,20 +341,46 @@ const Chat = ({ sessionId, partnerName, onBack }: ChatProps) => {
                           </AvatarFallback>
                         </Avatar>
                       )}
-                      <div className={`rounded-lg px-3 py-2 ${
-                        message.sender_id === user?.id
-                          ? 'bg-primary text-primary-foreground'
-                          : 'bg-muted'
-                      }`}>
-                        <p className="text-sm">{message.content}</p>
-                        <p className={`text-xs mt-1 ${
-                          message.sender_id === user?.id
-                            ? 'text-primary-foreground/70'
-                            : 'text-muted-foreground'
-                        }`}>
-                          {formatTime(message.created_at)}
-                        </p>
-                      </div>
+                       <div className={`rounded-lg px-3 py-2 ${
+                         message.sender_id === user?.id
+                           ? 'bg-primary text-primary-foreground'
+                           : 'bg-muted'
+                       }`}>
+                         {message.file_url && (
+                           <div className="mb-2">
+                             {message.file_url.includes('.pdf') ? (
+                               <div className="flex items-center space-x-2 p-2 border rounded border-border">
+                                 <FileText className="h-4 w-4" />
+                                 <a 
+                                   href={message.file_url} 
+                                   target="_blank" 
+                                   rel="noopener noreferrer"
+                                   className="text-sm hover:underline"
+                                 >
+                                   View PDF
+                                 </a>
+                               </div>
+                             ) : (
+                               <div className="max-w-[200px]">
+                                 <img 
+                                   src={message.file_url} 
+                                   alt="Attachment" 
+                                   className="rounded border border-border cursor-pointer hover:opacity-80"
+                                   onClick={() => window.open(message.file_url, '_blank')}
+                                 />
+                               </div>
+                             )}
+                           </div>
+                         )}
+                         {message.content && <p className="text-sm">{message.content}</p>}
+                         <p className={`text-xs mt-1 ${
+                           message.sender_id === user?.id
+                             ? 'text-primary-foreground/70'
+                             : 'text-muted-foreground'
+                         }`}>
+                           {formatTime(message.created_at)}
+                         </p>
+                       </div>
                     </div>
                   </div>
                 </div>
@@ -285,15 +390,58 @@ const Chat = ({ sessionId, partnerName, onBack }: ChatProps) => {
         </ScrollArea>
         
         <div className="p-4 border-t">
+          {selectedFile && (
+            <div className="mb-3 p-2 border rounded border-border bg-muted/50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  {selectedFile.type.startsWith('image/') ? (
+                    <ImageIcon className="h-4 w-4" />
+                  ) : (
+                    <FileText className="h-4 w-4" />
+                  )}
+                  <span className="text-sm font-medium">{selectedFile.name}</span>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setSelectedFile(null);
+                    if (fileInputRef.current) {
+                      fileInputRef.current.value = '';
+                    }
+                  }}
+                >
+                  ×
+                </Button>
+              </div>
+            </div>
+          )}
+          
           <form onSubmit={sendMessage} className="flex space-x-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,.pdf"
+              onChange={handleFileSelect}
+              className="hidden"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={sending || uploading}
+            >
+              <Paperclip className="h-4 w-4" />
+            </Button>
             <Input
               value={newMessage}
               onChange={(e) => setNewMessage(e.target.value)}
               placeholder="Type your message..."
-              disabled={sending}
+              disabled={sending || uploading}
               className="flex-1"
             />
-            <Button type="submit" disabled={sending || !newMessage.trim()}>
+            <Button type="submit" disabled={(sending || uploading) || (!newMessage.trim() && !selectedFile)}>
               <Send className="h-4 w-4" />
             </Button>
           </form>
