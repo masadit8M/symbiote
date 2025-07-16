@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { LogOut, Search, MessageSquare, Calendar, MapPin, Star } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import MessageNotification from "@/components/MessageNotification";
 
 const Dashboard = () => {
   const { user, signOut } = useAuth();
@@ -37,6 +38,14 @@ const Dashboard = () => {
           </div>
           
           <div className="flex items-center space-x-4">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => navigate("/messages")}
+              className="relative"
+            >
+              <MessageNotification />
+            </Button>
             <Avatar>
               <AvatarFallback className="bg-primary text-primary-foreground">
                 {getInitials(user?.user_metadata?.full_name)}

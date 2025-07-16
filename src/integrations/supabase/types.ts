@@ -20,6 +20,7 @@ export type Database = {
           created_at: string
           file_url: string | null
           id: string
+          read_at: string | null
           sender_id: string
           session_id: string
         }
@@ -28,6 +29,7 @@ export type Database = {
           created_at?: string
           file_url?: string | null
           id?: string
+          read_at?: string | null
           sender_id: string
           session_id: string
         }
@@ -36,6 +38,7 @@ export type Database = {
           created_at?: string
           file_url?: string | null
           id?: string
+          read_at?: string | null
           sender_id?: string
           session_id?: string
         }

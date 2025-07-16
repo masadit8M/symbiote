@@ -7,6 +7,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import Chat from "@/components/Chat";
+import MessageNotification from "@/components/MessageNotification";
 
 interface StudySession {
   id: string;
@@ -193,6 +194,12 @@ const Messages = () => {
               Back to Dashboard
             </Button>
             <h1 className="text-2xl font-bold text-primary">Messages & Sessions</h1>
+          </div>
+          <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-2">
+              <MessageNotification />
+              <span className="text-sm text-muted-foreground">Notifications</span>
+            </div>
           </div>
         </div>
       </header>

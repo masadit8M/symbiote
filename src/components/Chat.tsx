@@ -8,6 +8,7 @@ import { Send, ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useUnreadMessages } from "@/hooks/useUnreadMessages";
 
 interface Message {
   id: string;
@@ -29,6 +30,7 @@ interface ChatProps {
 const Chat = ({ sessionId, partnerName, onBack }: ChatProps) => {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { markAllAsRead } = useUnreadMessages();
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [loading, setLoading] = useState(true);
@@ -38,6 +40,11 @@ const Chat = ({ sessionId, partnerName, onBack }: ChatProps) => {
   useEffect(() => {
     fetchMessages();
     setupRealtimeSubscription();
+    
+    // Mark messages as read when chat opens
+    if (user) {
+      markAllAsRead(sessionId);
+    }
   }, [sessionId]);
 
   useEffect(() => {
