@@ -229,6 +229,10 @@ export type Database = {
           location_lat: number | null
           location_lng: number | null
           meeting_type: Database["public"]["Enums"]["meeting_type"]
+          negotiation_log: Json | null
+          price_amount: number | null
+          price_type: string | null
+          proposed_by: string | null
           requester_id: string
           scheduled_at: string | null
           status: Database["public"]["Enums"]["session_status"] | null
@@ -246,6 +250,10 @@ export type Database = {
           location_lat?: number | null
           location_lng?: number | null
           meeting_type: Database["public"]["Enums"]["meeting_type"]
+          negotiation_log?: Json | null
+          price_amount?: number | null
+          price_type?: string | null
+          proposed_by?: string | null
           requester_id: string
           scheduled_at?: string | null
           status?: Database["public"]["Enums"]["session_status"] | null
@@ -263,6 +271,10 @@ export type Database = {
           location_lat?: number | null
           location_lng?: number | null
           meeting_type?: Database["public"]["Enums"]["meeting_type"]
+          negotiation_log?: Json | null
+          price_amount?: number | null
+          price_type?: string | null
+          proposed_by?: string | null
           requester_id?: string
           scheduled_at?: string | null
           status?: Database["public"]["Enums"]["session_status"] | null
