@@ -40,16 +40,16 @@ const Chat = ({ sessionId, partnerName, onBack }: ChatProps) => {
   useEffect(() => {
     fetchMessages();
     setupRealtimeSubscription();
-    
-    // Mark messages as read when chat opens
-    if (user) {
-      markAllAsRead(sessionId);
-    }
   }, [sessionId]);
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+    
+    // Mark messages as read when messages change (including initial load)
+    if (user && messages.length > 0) {
+      markAllAsRead(sessionId);
+    }
+  }, [messages, sessionId, user]);
 
   const scrollToBottom = () => {
     if (scrollAreaRef.current) {

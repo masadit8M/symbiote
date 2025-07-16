@@ -109,15 +109,28 @@ export const useUnreadMessages = () => {
     if (!user) return;
 
     try {
-      await supabase
+      console.log('Marking messages as read for session:', sessionId);
+      
+      const { data, error } = await supabase
         .from('messages')
         .update({ read_at: new Date().toISOString() })
         .eq('session_id', sessionId)
         .neq('sender_id', user.id)
-        .is('read_at', null);
+        .is('read_at', null)
+        .select();
+
+      if (error) {
+        console.error('Error marking messages as read:', error);
+        throw error;
+      }
+
+      console.log('Marked messages as read:', data);
       
-      // Refresh count
-      fetchUnreadCount();
+      // Force refresh count after a short delay to ensure DB is updated
+      setTimeout(() => {
+        fetchUnreadCount();
+      }, 500);
+      
     } catch (error) {
       console.error('Error marking messages as read:', error);
     }
