@@ -84,42 +84,56 @@ export const useUnreadMessages = () => {
     if (!user) return;
 
     try {
-      console.log('Clearing all notifications for user:', user.id);
+      console.log('=== CLEARING ALL NOTIFICATIONS ===');
+      console.log('Current user ID:', user.id);
       
-      // Get all sessions where the user is involved
-      const { data: sessions } = await supabase
-        .from('study_sessions')
-        .select('id')
-        .or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`);
+      // First, let's see what unread messages exist
+      const { data: unreadMessages, error: fetchError } = await supabase
+        .from('messages')
+        .select('id, content, sender_id, session_id, read_at')
+        .neq('sender_id', user.id)
+        .is('read_at', null);
 
-      if (sessions && sessions.length > 0) {
-        const sessionIds = sessions.map(s => s.id);
-        console.log('Found sessions:', sessionIds);
-
-        // Mark ALL unread messages as read
-        const { data, error } = await supabase
-          .from('messages')
-          .update({ read_at: new Date().toISOString() })
-          .in('session_id', sessionIds)
-          .neq('sender_id', user.id)
-          .is('read_at', null)
-          .select('id');
-
-        if (error) {
-          console.error('Error clearing notifications:', error);
-          return;
-        }
-
-        console.log('Marked messages as read:', data);
-        
-        // Immediately set count to 0 and then refresh from database
-        setUnreadCount(0);
-        
-        // Double-check with database refresh
-        setTimeout(() => {
-          fetchUnreadCount();
-        }, 500);
+      if (fetchError) {
+        console.error('Error fetching unread messages:', fetchError);
+        return;
       }
+
+      console.log('Found unread messages:', unreadMessages);
+
+      if (!unreadMessages || unreadMessages.length === 0) {
+        console.log('No unread messages found');
+        setUnreadCount(0);
+        return;
+      }
+
+      // Get the IDs of messages to update
+      const messageIds = unreadMessages.map(msg => msg.id);
+      console.log('Message IDs to mark as read:', messageIds);
+
+      // Update all these messages directly by ID
+      const { data: updatedMessages, error: updateError } = await supabase
+        .from('messages')
+        .update({ read_at: new Date().toISOString() })
+        .in('id', messageIds)
+        .select('id, content, sender_id');
+
+      if (updateError) {
+        console.error('Error updating messages:', updateError);
+        return;
+      }
+
+      console.log('Successfully updated messages:', updatedMessages);
+      
+      // Immediately set count to 0
+      setUnreadCount(0);
+      
+      // Verify with a fresh count
+      setTimeout(() => {
+        console.log('Refreshing count after update...');
+        fetchUnreadCount();
+      }, 1000);
+      
     } catch (error) {
       console.error('Error in clearAllNotifications:', error);
     }
