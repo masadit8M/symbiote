@@ -84,6 +84,8 @@ export const useUnreadMessages = () => {
     if (!user) return;
 
     try {
+      console.log('Clearing all notifications for user:', user.id);
+      
       // Get all sessions where the user is involved
       const { data: sessions } = await supabase
         .from('study_sessions')
@@ -92,21 +94,31 @@ export const useUnreadMessages = () => {
 
       if (sessions && sessions.length > 0) {
         const sessionIds = sessions.map(s => s.id);
+        console.log('Found sessions:', sessionIds);
 
         // Mark ALL unread messages as read
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from('messages')
           .update({ read_at: new Date().toISOString() })
           .in('session_id', sessionIds)
           .neq('sender_id', user.id)
-          .is('read_at', null);
+          .is('read_at', null)
+          .select('id');
 
         if (error) {
           console.error('Error clearing notifications:', error);
           return;
         }
 
-        await fetchUnreadCount();
+        console.log('Marked messages as read:', data);
+        
+        // Immediately set count to 0 and then refresh from database
+        setUnreadCount(0);
+        
+        // Double-check with database refresh
+        setTimeout(() => {
+          fetchUnreadCount();
+        }, 500);
       }
     } catch (error) {
       console.error('Error in clearAllNotifications:', error);
