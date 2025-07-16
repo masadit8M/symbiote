@@ -15,6 +15,8 @@ import Messages from "./pages/Messages";
 import Schedule from "./pages/Schedule";
 import CreateSession from "./pages/CreateSession";
 import NotFound from "./pages/NotFound";
+import StudySessions from "./pages/StudySessions";
+import StudyPartners from "./pages/StudyPartners";
 
 const queryClient = new QueryClient();
 
@@ -61,6 +63,16 @@ const App = () => (
             <Route path="/create-session" element={
               <ProtectedRoute>
                 <CreateSession />
+              </ProtectedRoute>
+            } />
+            <Route path="/sessions" element={
+              <ProtectedRoute>
+                <StudySessions />
+              </ProtectedRoute>
+            } />
+            <Route path="/partners" element={
+              <ProtectedRoute>
+                <StudyPartners />
               </ProtectedRoute>
             } />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

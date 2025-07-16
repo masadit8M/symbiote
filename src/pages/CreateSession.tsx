@@ -35,6 +35,8 @@ const CreateSession = () => {
     duration_minutes: 60,
     location_address: "",
     virtual_meeting_url: "",
+    price_type: "free" as 'free' | 'fixed' | 'custom',
+    price_amount: 0,
   });
 
   useEffect(() => {
@@ -93,6 +95,10 @@ const CreateSession = () => {
           duration_minutes: sessionData.duration_minutes,
           location_address: sessionData.location_address || null,
           virtual_meeting_url: sessionData.virtual_meeting_url || null,
+          price_type: sessionData.price_type,
+          price_amount: sessionData.price_type === 'free' ? 0 : sessionData.price_amount,
+          proposed_by: user.id,
+          negotiation_log: JSON.stringify([]),
           status: 'pending',
         });
 
@@ -240,6 +246,37 @@ const CreateSession = () => {
                     value={sessionData.virtual_meeting_url}
                     onChange={(e) => setSessionData(prev => ({ ...prev, virtual_meeting_url: e.target.value }))}
                     placeholder="Zoom, Google Meet, or other video call link"
+                  />
+                </div>
+              )}
+
+              <div>
+                <Label htmlFor="price_type">Pricing *</Label>
+                <Select
+                  value={sessionData.price_type}
+                  onValueChange={(value: any) => setSessionData(prev => ({ ...prev, price_type: value, price_amount: value === 'free' ? 0 : prev.price_amount }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select pricing option" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="free">Free</SelectItem>
+                    <SelectItem value="fixed">10,000 Rupiah/hour (Standard)</SelectItem>
+                    <SelectItem value="custom">Custom Price</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {sessionData.price_type !== "free" && (
+                <div>
+                  <Label htmlFor="price_amount">Price Amount (Rupiah/hour)</Label>
+                  <Input
+                    id="price_amount"
+                    type="number"
+                    min={1000}
+                    value={sessionData.price_amount || ''}
+                    onChange={e => setSessionData(prev => ({ ...prev, price_amount: parseInt(e.target.value) || 0 }))}
+                    placeholder={sessionData.price_type === "fixed" ? "10000" : "Enter custom price"}
+                    required={sessionData.price_type !== "free"}
                   />
                 </div>
               )}

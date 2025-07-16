@@ -84,26 +84,14 @@ export const useUnreadMessages = () => {
     if (!user) return;
 
     try {
-      // Get all sessions where the user is involved
-      const { data: sessions, error: sessionsError } = await supabase
-        .from('study_sessions')
-        .select('id')
-        .or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`);
-
-      if (sessionsError || !sessions || sessions.length === 0) {
-        setUnreadCount(0);
-        return;
-      }
-
-      const sessionIds = sessions.map(s => s.id);
-
-      // Update all unread messages in user's sessions (not sent by the current user)
-      const { error: updateError } = await supabase
+      // TEMP: Mark all unread messages (not sent by user) as read, regardless of session
+      const { data: updated, error: updateError } = await supabase
         .from('messages')
         .update({ read_at: new Date().toISOString() })
-        .in('session_id', sessionIds)
         .neq('sender_id', user.id)
         .is('read_at', null);
+
+      console.log('Updated messages:', updated, 'Error:', updateError);
 
       if (updateError) {
         console.error('Error marking messages as read:', updateError);
@@ -112,6 +100,8 @@ export const useUnreadMessages = () => {
 
       // Update the local count immediately
       setUnreadCount(0);
+      // Immediately fetch from backend to sync in case new messages arrive
+      fetchUnreadCount();
     } catch (error) {
       console.error('Error in clearAllNotifications:', error);
     }
