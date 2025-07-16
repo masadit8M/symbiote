@@ -7,47 +7,32 @@ export const useUnreadMessages = () => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const fetchUnreadCount = async () => {
     if (!user) {
       setUnreadCount(0);
       setLoading(false);
       return;
     }
 
-    fetchUnreadCount();
-    setupRealtimeSubscription();
-    
-    // Refresh count every 5 seconds to ensure accuracy
-    const interval = setInterval(fetchUnreadCount, 5000);
-    
-    return () => {
-      clearInterval(interval);
-    };
-  }, [user]);
-
-  const fetchUnreadCount = async () => {
-    if (!user) return;
-
     try {
-      console.log('Fetching unread count for user:', user.id);
-      
       // Get all sessions where the user is involved
       const { data: sessions, error: sessionsError } = await supabase
         .from('study_sessions')
         .select('id')
         .or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`);
 
-      if (sessionsError) throw sessionsError;
+      if (sessionsError) {
+        console.error('Sessions error:', sessionsError);
+        throw sessionsError;
+      }
 
       if (!sessions || sessions.length === 0) {
-        console.log('No sessions found');
         setUnreadCount(0);
         setLoading(false);
         return;
       }
 
       const sessionIds = sessions.map(s => s.id);
-      console.log('Session IDs:', sessionIds);
 
       // Count unread messages in these sessions (not sent by the current user)
       const { count, error: countError } = await supabase
@@ -57,9 +42,11 @@ export const useUnreadMessages = () => {
         .neq('sender_id', user.id)
         .is('read_at', null);
 
-      if (countError) throw countError;
+      if (countError) {
+        console.error('Count error:', countError);
+        throw countError;
+      }
 
-      console.log('Unread count:', count);
       setUnreadCount(count || 0);
     } catch (error) {
       console.error('Error fetching unread count:', error);
@@ -69,64 +56,77 @@ export const useUnreadMessages = () => {
     }
   };
 
-  const setupRealtimeSubscription = () => {
-    if (!user) return;
-
-    const channel = supabase
-      .channel('unread-messages-' + user.id)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'messages',
-        },
-        (payload) => {
-          console.log('Message change detected:', payload);
-          // Refresh count whenever any message changes
-          fetchUnreadCount();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  };
-
   const markAllAsRead = async (sessionId: string) => {
     if (!user) return;
 
     try {
-      console.log('Marking all messages as read for session:', sessionId);
-      
-      const { data, error } = await supabase
+      // Update all unread messages in this session that are not from the current user
+      const { error } = await supabase
         .from('messages')
         .update({ read_at: new Date().toISOString() })
         .eq('session_id', sessionId)
         .neq('sender_id', user.id)
-        .is('read_at', null)
-        .select('id, content');
+        .is('read_at', null);
 
       if (error) {
         console.error('Error marking messages as read:', error);
-        throw error;
+        return;
       }
 
-      console.log('Successfully marked messages as read:', data);
-      
       // Immediately refresh the count
       await fetchUnreadCount();
-      
     } catch (error) {
       console.error('Error in markAllAsRead:', error);
     }
   };
 
+  const clearAllNotifications = async () => {
+    if (!user) return;
+
+    try {
+      // Get all sessions where the user is involved
+      const { data: sessions } = await supabase
+        .from('study_sessions')
+        .select('id')
+        .or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`);
+
+      if (sessions && sessions.length > 0) {
+        const sessionIds = sessions.map(s => s.id);
+
+        // Mark ALL unread messages as read
+        const { error } = await supabase
+          .from('messages')
+          .update({ read_at: new Date().toISOString() })
+          .in('session_id', sessionIds)
+          .neq('sender_id', user.id)
+          .is('read_at', null);
+
+        if (error) {
+          console.error('Error clearing notifications:', error);
+          return;
+        }
+
+        await fetchUnreadCount();
+      }
+    } catch (error) {
+      console.error('Error in clearAllNotifications:', error);
+    }
+  };
+
+  useEffect(() => {
+    fetchUnreadCount();
+    
+    // Set up a simple interval to refresh every 10 seconds
+    const interval = setInterval(fetchUnreadCount, 10000);
+    
+    return () => clearInterval(interval);
+  }, [user]);
+
   return {
     unreadCount,
     loading,
     markAllAsRead,
+    clearAllNotifications,
     refreshCount: fetchUnreadCount
   };
 };
