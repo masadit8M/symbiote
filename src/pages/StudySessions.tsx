@@ -62,10 +62,24 @@ const StudySessions = () => {
     const form = e.target as HTMLFormElement;
     const price = parseInt((form.counter_price as any).value);
     if (!price || price < 1000) return;
+    
+    // Parse existing negotiation log
+    let existingLog = [];
+    try {
+      if (session.negotiation_log) {
+        existingLog = typeof session.negotiation_log === 'string' 
+          ? JSON.parse(session.negotiation_log) 
+          : session.negotiation_log;
+      }
+    } catch (e) {
+      existingLog = [];
+    }
+    
     const newLog = [
-      ...(session.negotiation_log || []),
+      ...existingLog,
       { by: user?.id, price_type: 'custom', price_amount: price, time: new Date().toISOString() }
     ];
+    
     await supabase
       .from('study_sessions')
       .update({
@@ -136,16 +150,26 @@ const StudySessions = () => {
               <CardContent>
                 <div>Date: {session.scheduled_at ? new Date(session.scheduled_at).toLocaleString() : 'TBD'}</div>
                 <div>Price: {session.price_type === 'free' ? 'Free' : `${session.price_amount?.toLocaleString()} Rupiah/hour`}</div>
-                {session.negotiation_log && session.negotiation_log.length > 0 && (
-                  <div className="mt-2 text-xs text-muted-foreground">
-                    Negotiation History:
-                    <ul>
-                      {session.negotiation_log.map((log, idx) => (
-                        <li key={idx}>{log.by === user?.id ? 'You' : 'Partner'} proposed {log.price_type === 'free' ? 'Free' : `${log.price_amount?.toLocaleString()} Rupiah/hour`} ({new Date(log.time).toLocaleString()})</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                {(() => {
+                  try {
+                    const negotiationLog = typeof session.negotiation_log === 'string' 
+                      ? JSON.parse(session.negotiation_log) 
+                      : session.negotiation_log;
+                    
+                    return negotiationLog && Array.isArray(negotiationLog) && negotiationLog.length > 0 && (
+                      <div className="mt-2 text-xs text-muted-foreground">
+                        Negotiation History:
+                        <ul>
+                          {negotiationLog.map((log: any, idx: number) => (
+                            <li key={idx}>{log.by === user?.id ? 'You' : 'Partner'} proposed {log.price_type === 'free' ? 'Free' : `${log.price_amount?.toLocaleString()} Rupiah/hour`} ({new Date(log.time).toLocaleString()})</li>
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  } catch (e) {
+                    return null;
+                  }
+                })()}
                 {session.status === "pending" && session.helper_id === user?.id && (
                   <div className="mt-2 flex gap-2 items-center">
                     <Button onClick={() => handleApprove(session.id)}>Accept</Button>
