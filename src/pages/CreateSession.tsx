@@ -276,7 +276,7 @@ const CreateSession = () => {
                     value={sessionData.price_amount || ''}
                     onChange={e => setSessionData(prev => ({ ...prev, price_amount: parseInt(e.target.value) || 0 }))}
                     placeholder={sessionData.price_type === "fixed" ? "10000" : "Enter custom price"}
-                    required={sessionData.price_type !== "free"}
+                    required={sessionData.price_type === "fixed" || sessionData.price_type === "custom"}
                   />
                 </div>
               )}

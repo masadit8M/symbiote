@@ -2,88 +2,139 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { useNavigate } from "react-router-dom";
 
-// Ensure you have a 'ratings' table in your Supabase database with columns:
-// id (uuid), from_user (uuid), to_user (uuid), session_id (uuid), value (int), comment (text)
-
-interface Rating {
+interface Review {
   id: string;
-  from_user: string;
-  to_user: string;
+  reviewer_id: string;
+  reviewed_id: string;
   session_id: string;
-  value: number;
+  rating: number;
   comment: string | null;
+  created_at: string;
 }
 
 const Ratings = () => {
   const { user } = useAuth();
-  const [ratings, setRatings] = useState<Rating[]>([]);
+  const navigate = useNavigate();
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [average, setAverage] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (user) fetchRatings();
+    if (user) fetchReviews();
     // eslint-disable-next-line
   }, [user]);
 
-  const fetchRatings = async () => {
+  const fetchReviews = async () => {
+    if (!user) return;
+    
     setLoading(true);
-    const { data, error } = await supabase
-      .from('ratings')
-      .select('*')
-      .eq('to_user', user.id);
+    try {
+      const { data, error } = await supabase
+        .from('reviews')
+        .select('*')
+        .eq('reviewed_id', user.id)
+        .order('created_at', { ascending: false });
 
-    if (!error && Array.isArray(data)) {
-      // Only keep rows that match the Rating interface
-      const validRatings = data.filter(
-        (r): r is Rating =>
-          r &&
-          typeof r.id === 'string' &&
-          typeof r.from_user === 'string' &&
-          typeof r.to_user === 'string' &&
-          typeof r.session_id === 'string' &&
-          typeof r.value === 'number'
-      );
-      setRatings(validRatings);
-      if (validRatings.length > 0) {
-        setAverage(validRatings.reduce((sum, r) => sum + r.value, 0) / validRatings.length);
-      } else {
-        setAverage(null);
+      if (error) throw error;
+
+      if (data) {
+        setReviews(data);
+        if (data.length > 0) {
+          const avgRating = data.reduce((sum, review) => sum + review.rating, 0) / data.length;
+          setAverage(avgRating);
+        } else {
+          setAverage(null);
+        }
       }
+    } catch (error) {
+      console.error('Error fetching reviews:', error);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold mb-4">My Ratings</h1>
-      {loading ? (
-        <div>Loading...</div>
-      ) : (
-        <>
-          <div className="mb-4 text-lg">Average Rating: {average !== null ? average.toFixed(2) : 'No ratings yet'}</div>
-          <div className="space-y-4">
-            {ratings.map(rating => (
-              <Card key={rating.id}>
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="border-b bg-card">
+        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <Button variant="ghost" onClick={() => navigate("/dashboard")}>
+              ← Back to Dashboard
+            </Button>
+            <h1 className="text-2xl font-bold text-primary">My Ratings</h1>
+          </div>
+        </div>
+      </header>
+
+      <div className="container mx-auto px-4 py-8">
+        {loading ? (
+          <div className="flex items-center justify-center min-h-[200px]">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+          </div>
+        ) : (
+          <>
+            <div className="mb-6">
+              <Card>
                 <CardHeader>
-                  <CardTitle>Session: {rating.session_id}</CardTitle>
+                  <CardTitle>Your Average Rating</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div>From: {rating.from_user}</div>
-                  <div>Rating: {rating.value}</div>
-                  {rating.comment && <div>Comment: {rating.comment}</div>}
+                  <div className="text-3xl font-bold text-primary">
+                    {average !== null ? `${average.toFixed(1)} / 5` : 'No ratings yet'}
+                  </div>
+                  <div className="text-sm text-muted-foreground mt-2">
+                    Based on {reviews.length} review{reviews.length !== 1 ? 's' : ''}
+                  </div>
                 </CardContent>
               </Card>
-            ))}
-          </div>
-        </>
-      )}
-      <div className="mt-8">
-        <h2 className="text-xl font-semibold mb-2">Give a Rating (after session)</h2>
-        <div className="text-muted-foreground">(Feature coming soon)</div>
+            </div>
+
+            <div className="space-y-4">
+              {reviews.length === 0 ? (
+                <Card>
+                  <CardContent className="text-center py-8">
+                    <p className="text-muted-foreground mb-4">No reviews yet.</p>
+                    <p className="text-sm text-muted-foreground">
+                      Complete study sessions to receive reviews from other students.
+                    </p>
+                  </CardContent>
+                </Card>
+              ) : (
+                reviews.map(review => (
+                  <Card key={review.id}>
+                    <CardHeader>
+                      <CardTitle className="flex items-center justify-between">
+                        <span>Session Review</span>
+                        <span className="text-2xl font-bold text-primary">
+                          {review.rating}/5
+                        </span>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-2">
+                        <div className="text-sm text-muted-foreground">
+                          {new Date(review.created_at).toLocaleDateString()}
+                        </div>
+                        {review.comment && (
+                          <div className="text-sm">
+                            <strong>Comment:</strong> {review.comment}
+                          </div>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
 };
 
-export default Ratings; 
+export default Ratings;
