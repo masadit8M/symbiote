@@ -44,12 +44,19 @@ const Chat = ({ sessionId, partnerName, onBack }: ChatProps) => {
 
   useEffect(() => {
     scrollToBottom();
-    
-    // Mark messages as read when messages change (including initial load)
+  }, [messages]);
+
+  // Separate effect to mark messages as read
+  useEffect(() => {
     if (user && messages.length > 0) {
-      markAllAsRead(sessionId);
+      // Mark messages as read after a short delay to ensure they're loaded
+      const timer = setTimeout(() => {
+        markAllAsRead(sessionId);
+      }, 1000);
+      
+      return () => clearTimeout(timer);
     }
-  }, [messages, sessionId, user]);
+  }, [messages.length, sessionId, user]);
 
   const scrollToBottom = () => {
     if (scrollAreaRef.current) {

@@ -126,10 +126,15 @@ export const useUnreadMessages = () => {
 
       console.log('Marked messages as read:', data);
       
-      // Force refresh count after a short delay to ensure DB is updated
+      // Immediately update the count locally based on what we marked as read
+      if (data && data.length > 0) {
+        setUnreadCount(prev => Math.max(0, prev - data.length));
+      }
+      
+      // Also refresh count from database as backup
       setTimeout(() => {
         fetchUnreadCount();
-      }, 500);
+      }, 100);
       
     } catch (error) {
       console.error('Error marking messages as read:', error);
