@@ -16,12 +16,21 @@ export const useUnreadMessages = () => {
 
     fetchUnreadCount();
     setupRealtimeSubscription();
+    
+    // Refresh count every 5 seconds to ensure accuracy
+    const interval = setInterval(fetchUnreadCount, 5000);
+    
+    return () => {
+      clearInterval(interval);
+    };
   }, [user]);
 
   const fetchUnreadCount = async () => {
     if (!user) return;
 
     try {
+      console.log('Fetching unread count for user:', user.id);
+      
       // Get all sessions where the user is involved
       const { data: sessions, error: sessionsError } = await supabase
         .from('study_sessions')
@@ -31,12 +40,14 @@ export const useUnreadMessages = () => {
       if (sessionsError) throw sessionsError;
 
       if (!sessions || sessions.length === 0) {
+        console.log('No sessions found');
         setUnreadCount(0);
         setLoading(false);
         return;
       }
 
       const sessionIds = sessions.map(s => s.id);
+      console.log('Session IDs:', sessionIds);
 
       // Count unread messages in these sessions (not sent by the current user)
       const { count, error: countError } = await supabase
@@ -48,6 +59,7 @@ export const useUnreadMessages = () => {
 
       if (countError) throw countError;
 
+      console.log('Unread count:', count);
       setUnreadCount(count || 0);
     } catch (error) {
       console.error('Error fetching unread count:', error);
@@ -61,41 +73,18 @@ export const useUnreadMessages = () => {
     if (!user) return;
 
     const channel = supabase
-      .channel('unread-messages')
+      .channel('unread-messages-' + user.id)
       .on(
         'postgres_changes',
         {
-          event: 'INSERT',
+          event: '*',
           schema: 'public',
           table: 'messages',
         },
         (payload) => {
-          const newMessage = payload.new as any;
-          // If the message is not from the current user, increment count
-          if (newMessage.sender_id !== user.id) {
-            setUnreadCount(prev => prev + 1);
-          }
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'messages',
-        },
-        (payload) => {
-          const updatedMessage = payload.new as any;
-          const oldMessage = payload.old as any;
-          
-          // If a message was marked as read and it wasn't from the current user
-          if (
-            updatedMessage.sender_id !== user.id &&
-            !oldMessage.read_at &&
-            updatedMessage.read_at
-          ) {
-            setUnreadCount(prev => Math.max(0, prev - 1));
-          }
+          console.log('Message change detected:', payload);
+          // Refresh count whenever any message changes
+          fetchUnreadCount();
         }
       )
       .subscribe();
@@ -109,7 +98,7 @@ export const useUnreadMessages = () => {
     if (!user) return;
 
     try {
-      console.log('Marking messages as read for session:', sessionId);
+      console.log('Marking all messages as read for session:', sessionId);
       
       const { data, error } = await supabase
         .from('messages')
@@ -117,27 +106,20 @@ export const useUnreadMessages = () => {
         .eq('session_id', sessionId)
         .neq('sender_id', user.id)
         .is('read_at', null)
-        .select();
+        .select('id, content');
 
       if (error) {
         console.error('Error marking messages as read:', error);
         throw error;
       }
 
-      console.log('Marked messages as read:', data);
+      console.log('Successfully marked messages as read:', data);
       
-      // Immediately update the count locally based on what we marked as read
-      if (data && data.length > 0) {
-        setUnreadCount(prev => Math.max(0, prev - data.length));
-      }
-      
-      // Also refresh count from database as backup
-      setTimeout(() => {
-        fetchUnreadCount();
-      }, 100);
+      // Immediately refresh the count
+      await fetchUnreadCount();
       
     } catch (error) {
-      console.error('Error marking messages as read:', error);
+      console.error('Error in markAllAsRead:', error);
     }
   };
 

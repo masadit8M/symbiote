@@ -46,13 +46,20 @@ const Chat = ({ sessionId, partnerName, onBack }: ChatProps) => {
     scrollToBottom();
   }, [messages]);
 
-  // Separate effect to mark messages as read
+  // Mark messages as read when chat component mounts
   useEffect(() => {
-    if (user && messages.length > 0) {
-      // Mark messages as read after a short delay to ensure they're loaded
+    if (user && sessionId) {
+      console.log('Chat opened for session:', sessionId);
+      markAllAsRead(sessionId);
+    }
+  }, [sessionId, user]);
+
+  // Also mark as read when new messages arrive
+  useEffect(() => {
+    if (user && sessionId && messages.length > 0) {
       const timer = setTimeout(() => {
         markAllAsRead(sessionId);
-      }, 1000);
+      }, 2000);
       
       return () => clearTimeout(timer);
     }
