@@ -1,16 +1,48 @@
+import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LogOut, MessageSquare, Calendar, Gavel, HandHeart, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import MessageNotification from "@/components/MessageNotification";
 import { usePendingSessionRequests } from "@/hooks/usePendingSessionRequests";
+import { supabase } from "@/integrations/supabase/client";
 
 const Dashboard = () => {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const pendingSessionCount = usePendingSessionRequests();
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user) {
+      fetchUserAvatar();
+    }
+  }, [user]);
+
+  const fetchUserAvatar = async () => {
+    if (!user) return;
+    
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('avatar_url')
+        .eq('user_id', user.id)
+        .single();
+
+      if (error && error.code !== 'PGRST116') {
+        console.error('Error fetching avatar:', error);
+        return;
+      }
+
+      if (data?.avatar_url) {
+        setAvatarUrl(data.avatar_url);
+      }
+    } catch (error) {
+      console.error('Error fetching user avatar:', error);
+    }
+  };
 
   const handleSignOut = async () => {
     await signOut();
@@ -45,6 +77,7 @@ const Dashboard = () => {
           </div>
           <div className="flex items-center space-x-4">
             <Avatar>
+              <AvatarImage src={avatarUrl || undefined} alt="Profile picture" />
               <AvatarFallback className="bg-primary text-primary-foreground">
                 {getInitials(user?.user_metadata?.full_name)}
               </AvatarFallback>
