@@ -53,18 +53,94 @@ export default function AssignmentAuctions() {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      setProfiles(data || []);
+      
+      // If no real profiles exist, use dummy data to show the auction flow
+      if (!data || data.length === 0) {
+        setProfiles(getDummyProfiles());
+      } else {
+        setProfiles(data);
+      }
     } catch (error) {
       console.error("Error fetching profiles:", error);
+      // Show dummy data even on error to demonstrate the feature
+      setProfiles(getDummyProfiles());
       toast({
-        title: "Error",
-        description: "Failed to load marketplace",
-        variant: "destructive",
+        title: "Demo Mode",
+        description: "Showing sample auction profiles",
       });
     } finally {
       setLoading(false);
     }
   };
+
+  const getDummyProfiles = (): Profile[] => [
+    {
+      id: "dummy-1",
+      user_id: "dummy-user-1", 
+      full_name: "Sarah Chen",
+      email: "sarah.chen@university.edu",
+      bio: "Expert in calculus and linear algebra. I love helping students understand complex mathematical concepts through visual explanations.",
+      major: "Mathematics",
+      location_address: "Jakarta, Indonesia",
+      pricing_type: "hourly",
+      pricing_amount: 25
+    },
+    {
+      id: "dummy-2",
+      user_id: "dummy-user-2",
+      full_name: "Alex Rodriguez", 
+      email: "alex.rodriguez@student.edu",
+      bio: "Need help with organic chemistry lab reports and molecular structures. Looking for a patient tutor.",
+      major: "Chemistry",
+      location_address: "Bandung, Indonesia", 
+      pricing_type: "hourly",
+      pricing_amount: 15
+    },
+    {
+      id: "dummy-3",
+      user_id: "dummy-user-3",
+      full_name: "Maya Patel",
+      email: "maya.patel@tech.edu", 
+      bio: "Full-stack developer available to help with JavaScript, React, Node.js, and database design projects.",
+      major: "Computer Science",
+      location_address: "Surabaya, Indonesia",
+      pricing_type: "daily", 
+      pricing_amount: 150
+    },
+    {
+      id: "dummy-4",
+      user_id: "dummy-user-4",
+      full_name: "David Kim",
+      email: "david.kim@student.edu",
+      bio: "Struggling with physics mechanics and thermodynamics. Looking for clear explanations and practice problems.",
+      major: "Physics", 
+      location_address: "Yogyakarta, Indonesia",
+      pricing_type: "hourly",
+      pricing_amount: 20
+    },
+    {
+      id: "dummy-5", 
+      user_id: "dummy-user-5",
+      full_name: "Lisa Wong",
+      email: "lisa.wong@design.edu",
+      bio: "Professional graphic designer offering help with Adobe Creative Suite, UI/UX design, and design principles.",
+      major: "Design",
+      location_address: "Jakarta, Indonesia", 
+      pricing_type: "monthly",
+      pricing_amount: 400
+    },
+    {
+      id: "dummy-6",
+      user_id: "dummy-user-6", 
+      full_name: "James Wilson",
+      email: "james.wilson@student.edu",
+      bio: "Need assistance with business plan development and market research for my startup idea.",
+      major: "Business",
+      location_address: "Medan, Indonesia",
+      pricing_type: "hourly", 
+      pricing_amount: 18
+    }
+  ];
 
   const handleContact = async (profileId: string, isHelper: boolean) => {
     if (!user) {
@@ -92,7 +168,7 @@ export default function AssignmentAuctions() {
     
     const matchesLocation = !locationFilter || 
       (profile.location_address && profile.location_address.toLowerCase().includes(locationFilter.toLowerCase()));
-    const matchesSpecialty = !specialtyFilter || profile.major === specialtyFilter;
+    const matchesSpecialty = !specialtyFilter || specialtyFilter === "all" || profile.major === specialtyFilter;
     
     return matchesSearch && matchesLocation && matchesSpecialty;
   });
@@ -150,12 +226,12 @@ export default function AssignmentAuctions() {
           value={locationFilter}
           onChange={(e) => setLocationFilter(e.target.value)}
         />
-        <Select value={specialtyFilter} onValueChange={setSpecialtyFilter}>
+        <Select value={specialtyFilter || undefined} onValueChange={(value) => setSpecialtyFilter(value || "")}>
           <SelectTrigger>
             <SelectValue placeholder="All specialties" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">All specialties</SelectItem>
+            <SelectItem value="all">All specialties</SelectItem>
             <SelectItem value="Mathematics">Mathematics</SelectItem>
             <SelectItem value="Physics">Physics</SelectItem>
             <SelectItem value="Chemistry">Chemistry</SelectItem>
