@@ -13,6 +13,7 @@ serve(async (req) => {
 
   try {
     const { sessionId } = await req.json();
+    console.log('Complete session called with sessionId:', sessionId);
     
     const supabaseClient = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
@@ -25,7 +26,10 @@ serve(async (req) => {
     const { data } = await supabaseClient.auth.getUser(token);
     const user = data.user;
     
+    console.log('Authenticated user:', user?.id);
+    
     if (!user) {
+      console.log('No authenticated user found');
       throw new Error("User not authenticated");
     }
 

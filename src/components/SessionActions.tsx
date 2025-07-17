@@ -89,9 +89,13 @@ export const SessionActions = ({ session, currentUserId, onUpdate }: SessionActi
   const handleComplete = async () => {
     try {
       setIsLoading(true);
-      const { error } = await supabase.functions.invoke('complete-session', {
+      console.log('Attempting to complete session:', session.id);
+      
+      const { data, error } = await supabase.functions.invoke('complete-session', {
         body: { sessionId: session.id }
       });
+
+      console.log('Complete session response:', { data, error });
 
       if (error) throw error;
 
@@ -104,7 +108,7 @@ export const SessionActions = ({ session, currentUserId, onUpdate }: SessionActi
       console.error('Error completing session:', error);
       toast({
         title: "Error",
-        description: "Failed to complete session. Please try again.",
+        description: `Failed to complete session: ${error.message || 'Please try again.'}`,
         variant: "destructive",
       });
     } finally {
