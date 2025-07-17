@@ -14,6 +14,107 @@ export type Database = {
   }
   public: {
     Tables: {
+      assignment_auctions: {
+        Row: {
+          attachment_urls: string[] | null
+          budget_max: number
+          budget_min: number
+          created_at: string
+          description: string
+          difficulty_level: string
+          expires_at: string
+          id: string
+          preferred_age_max: number | null
+          preferred_age_min: number | null
+          preferred_city: string | null
+          preferred_major: string | null
+          preferred_university: string | null
+          requester_id: string
+          status: string
+          subject: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          attachment_urls?: string[] | null
+          budget_max?: number
+          budget_min?: number
+          created_at?: string
+          description: string
+          difficulty_level: string
+          expires_at: string
+          id?: string
+          preferred_age_max?: number | null
+          preferred_age_min?: number | null
+          preferred_city?: string | null
+          preferred_major?: string | null
+          preferred_university?: string | null
+          requester_id: string
+          status?: string
+          subject: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          attachment_urls?: string[] | null
+          budget_max?: number
+          budget_min?: number
+          created_at?: string
+          description?: string
+          difficulty_level?: string
+          expires_at?: string
+          id?: string
+          preferred_age_max?: number | null
+          preferred_age_min?: number | null
+          preferred_city?: string | null
+          preferred_major?: string | null
+          preferred_university?: string | null
+          requester_id?: string
+          status?: string
+          subject?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      assignment_bids: {
+        Row: {
+          auction_id: string
+          bidder_id: string
+          created_at: string
+          id: string
+          message: string | null
+          proposed_amount: number
+          status: string
+        }
+        Insert: {
+          auction_id: string
+          bidder_id: string
+          created_at?: string
+          id?: string
+          message?: string | null
+          proposed_amount: number
+          status?: string
+        }
+        Update: {
+          auction_id?: string
+          bidder_id?: string
+          created_at?: string
+          id?: string
+          message?: string | null
+          proposed_amount?: number
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignment_bids_auction_id_fkey"
+            columns: ["auction_id"]
+            isOneToOne: false
+            referencedRelation: "assignment_auctions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       escrow_payments: {
         Row: {
           amount_held: number
@@ -404,7 +505,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      expire_old_auctions: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
     }
     Enums: {
       gender_type: "male" | "female" | "non_binary" | "prefer_not_to_say"

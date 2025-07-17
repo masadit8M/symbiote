@@ -2,7 +2,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { LogOut, Search, MessageSquare, Calendar, Star } from "lucide-react";
+import { LogOut, Search, MessageSquare, Calendar, Star, Gavel } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import MessageNotification from "@/components/MessageNotification";
 import { usePendingSessionRequests } from "@/hooks/usePendingSessionRequests";
@@ -177,6 +177,21 @@ const Dashboard = () => {
             </CardHeader>
             <CardContent>
               <Button variant="outline" className="w-full" onClick={() => navigate("/schedule")}>View Schedule</Button>
+            </CardContent>
+          </Card>
+
+          <Card className="hover:shadow-lg transition-shadow cursor-pointer">
+            <CardHeader>
+              <CardTitle className="flex items-center">
+                <Gavel className="h-5 w-5 mr-2 text-primary" />
+                Assignment Auctions
+              </CardTitle>
+              <CardDescription>
+                Browse or post assignments for collaborative help
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button variant="outline" className="w-full" onClick={() => navigate("/auctions")}>Browse Auctions</Button>
             </CardContent>
           </Card>
         </div>

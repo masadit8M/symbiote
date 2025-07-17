@@ -17,6 +17,7 @@ import CreateSession from "./pages/CreateSession";
 import NotFound from "./pages/NotFound";
 import StudySessions from "./pages/StudySessions";
 import StudyPartners from "./pages/StudyPartners";
+import AssignmentAuctions from "./pages/AssignmentAuctions";
 
 const queryClient = new QueryClient();
 
@@ -73,6 +74,11 @@ const App = () => (
             <Route path="/partners" element={
               <ProtectedRoute>
                 <StudyPartners />
+              </ProtectedRoute>
+            } />
+            <Route path="/auctions" element={
+              <ProtectedRoute>
+                <AssignmentAuctions />
               </ProtectedRoute>
             } />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
