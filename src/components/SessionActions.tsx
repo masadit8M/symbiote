@@ -162,7 +162,7 @@ export const SessionActions = ({ session, currentUserId, onUpdate }: SessionActi
 
   const isRequester = session.requester_id === currentUserId;
   const isHelper = session.helper_id === currentUserId;
-  const hasPaidAmount = session.price_type === 'paid' && session.price_amount && session.price_amount > 0;
+  const hasPaidAmount = session.price_type !== 'free' && session.price_amount && session.price_amount > 0;
 
   return (
     <div className="space-y-3">
