@@ -2,7 +2,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { LogOut, Search, MessageSquare, Calendar, Star, Gavel } from "lucide-react";
+import { LogOut, MessageSquare, Calendar, Gavel, HandHeart, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import MessageNotification from "@/components/MessageNotification";
 import { usePendingSessionRequests } from "@/hooks/usePendingSessionRequests";
@@ -68,16 +68,16 @@ const Dashboard = () => {
             Welcome back, {user?.user_metadata?.full_name?.split(" ")[0] || "there"}!
           </h2>
           <p className="text-muted-foreground">
-            Ready to find your next study partner or help someone learn?
+            Ready to offer help or find someone who can assist you?
           </p>
         </div>
 
-        {/* Stats Grid - only stat cards, no large Messages card */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        {/* Stats Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
           <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={goToSessions}>
             <CardContent className="p-6 flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">Study Sessions</p>
+                <p className="text-sm font-medium text-muted-foreground">Active Sessions</p>
                 <p className="text-2xl font-bold">0</p>
               </div>
               <div className="relative">
@@ -111,15 +111,6 @@ const Dashboard = () => {
               </div>
             </CardContent>
           </Card>
-          <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={goToPartners}>
-            <CardContent className="p-6 flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Study Partners</p>
-                <p className="text-2xl font-bold">0</p>
-              </div>
-              <Search className="h-8 w-8 text-primary" />
-            </CardContent>
-          </Card>
           <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={goToMessages}>
             <CardContent className="p-6 flex items-center justify-between">
               <div>
@@ -127,6 +118,15 @@ const Dashboard = () => {
                 <p className="text-2xl font-bold">0</p>
               </div>
               <MessageSquare className="h-8 w-8 text-primary" />
+            </CardContent>
+          </Card>
+          <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate("/marketplace")}>
+            <CardContent className="p-6 flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">Helper Network</p>
+                <p className="text-2xl font-bold">Browse</p>
+              </div>
+              <Users className="h-8 w-8 text-primary" />
             </CardContent>
           </Card>
         </div>
@@ -148,38 +148,45 @@ const Dashboard = () => {
           </CardHeader>
         </Card>
 
-        {/* Quick Actions - no large Messages card here */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer">
+        {/* Helper/Requester Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+          <Card className="bg-green-50 border-green-200 hover:shadow-lg transition-shadow cursor-pointer">
             <CardHeader>
-              <CardTitle className="flex items-center">
-                <Search className="h-5 w-5 mr-2 text-primary" />
-                Find Study Partners
+              <CardTitle className="flex items-center text-green-800">
+                <HandHeart className="h-5 w-5 mr-2" />
+                Be a Helper
               </CardTitle>
-              <CardDescription>
-                Browse and connect with students who can help you learn
+              <CardDescription className="text-green-700">
+                Earn money by offering your skills and expertise to help others with various tasks
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button className="w-full" onClick={() => navigate("/browse-students")}>Browse Students</Button>
+              <Button className="w-full bg-green-600 hover:bg-green-700" onClick={() => navigate("/marketplace")}>
+                Browse Helper Opportunities
+              </Button>
             </CardContent>
           </Card>
 
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer">
+          <Card className="bg-orange-50 border-orange-200 hover:shadow-lg transition-shadow cursor-pointer">
             <CardHeader>
-              <CardTitle className="flex items-center">
-                <Calendar className="h-5 w-5 mr-2 text-primary" />
-                My Schedule
+              <CardTitle className="flex items-center text-orange-800">
+                <Users className="h-5 w-5 mr-2" />
+                Need Help?
               </CardTitle>
-              <CardDescription>
-                Manage your study sessions and availability
+              <CardDescription className="text-orange-700">
+                Find qualified helpers who can assist you with tasks and projects you need support with
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button variant="outline" className="w-full" onClick={() => navigate("/schedule")}>View Schedule</Button>
+              <Button className="w-full bg-orange-600 hover:bg-orange-700" onClick={() => navigate("/marketplace")}>
+                Find Helpers
+              </Button>
             </CardContent>
           </Card>
+        </div>
 
+        {/* Assignment Auctions Section */}
+        <div className="grid grid-cols-1 gap-6 mb-8">
           <Card className="hover:shadow-lg transition-shadow cursor-pointer">
             <CardHeader>
               <CardTitle className="flex items-center">
@@ -187,7 +194,7 @@ const Dashboard = () => {
                 Assignment Auctions
               </CardTitle>
               <CardDescription>
-                Browse or post assignments for collaborative help
+                Post tasks or assignments and let helpers bid on them
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -201,13 +208,13 @@ const Dashboard = () => {
           <CardHeader>
             <CardTitle className="text-orange-800">Complete Your Profile</CardTitle>
             <CardDescription className="text-orange-700">
-              Help others find you by completing your academic profile information
+              Set up your profile to start helping others or finding help for your tasks
             </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between">
               <div className="text-sm text-orange-700">
-                Add your university, major, and areas of expertise to get started
+                Add your skills, bio, pricing information, and payment details to get started
               </div>
               <Button onClick={() => navigate("/profile")}>Complete Profile</Button>
             </div>

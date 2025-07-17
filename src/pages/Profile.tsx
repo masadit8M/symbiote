@@ -29,6 +29,8 @@ interface ProfileData {
   payment_account_type: string | null;
   payment_account_number: string | null;
   payment_account_name: string | null;
+  pricing_type: string | null;
+  pricing_amount: number | null;
 }
 
 const Profile = () => {
@@ -54,6 +56,8 @@ const Profile = () => {
     payment_account_type: null,
     payment_account_number: null,
     payment_account_name: null,
+    pricing_type: null,
+    pricing_amount: null,
   });
 
   useEffect(() => {
@@ -92,6 +96,8 @@ const Profile = () => {
           payment_account_type: data.payment_account_type || null,
           payment_account_number: data.payment_account_number || null,
           payment_account_name: data.payment_account_name || null,
+          pricing_type: data.pricing_type || null,
+          pricing_amount: data.pricing_amount || null,
         });
       }
     } catch (error) {
