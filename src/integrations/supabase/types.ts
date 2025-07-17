@@ -14,6 +14,47 @@ export type Database = {
   }
   public: {
     Tables: {
+      escrow_payments: {
+        Row: {
+          amount_held: number
+          amount_released: number | null
+          created_at: string
+          id: string
+          release_reason: string | null
+          status: string
+          transaction_id: string
+          updated_at: string
+        }
+        Insert: {
+          amount_held: number
+          amount_released?: number | null
+          created_at?: string
+          id?: string
+          release_reason?: string | null
+          status?: string
+          transaction_id: string
+          updated_at?: string
+        }
+        Update: {
+          amount_held?: number
+          amount_released?: number | null
+          created_at?: string
+          id?: string
+          release_reason?: string | null
+          status?: string
+          transaction_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "escrow_payments_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "payment_transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       messages: {
         Row: {
           content: string
@@ -43,6 +84,71 @@ export type Database = {
           session_id?: string
         }
         Relationships: []
+      }
+      payment_transactions: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          midtrans_order_id: string
+          midtrans_transaction_id: string | null
+          paid_at: string | null
+          payee_id: string
+          payer_id: string
+          payment_method: string | null
+          payment_status: string
+          platform_fee: number
+          refunded_at: string | null
+          released_at: string | null
+          session_id: string
+          total_amount: number
+          updated_at: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          midtrans_order_id: string
+          midtrans_transaction_id?: string | null
+          paid_at?: string | null
+          payee_id: string
+          payer_id: string
+          payment_method?: string | null
+          payment_status?: string
+          platform_fee?: number
+          refunded_at?: string | null
+          released_at?: string | null
+          session_id: string
+          total_amount: number
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          midtrans_order_id?: string
+          midtrans_transaction_id?: string | null
+          paid_at?: string | null
+          payee_id?: string
+          payer_id?: string
+          payment_method?: string | null
+          payment_status?: string
+          platform_fee?: number
+          refunded_at?: string | null
+          released_at?: string | null
+          session_id?: string
+          total_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_transactions_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "study_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
