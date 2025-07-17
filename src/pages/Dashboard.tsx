@@ -72,8 +72,8 @@ const Dashboard = () => {
           </p>
         </div>
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+        {/* Top Navigation Bar */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={goToSessions}>
             <CardContent className="p-6 flex items-center justify-between">
               <div>
@@ -111,42 +111,40 @@ const Dashboard = () => {
               </div>
             </CardContent>
           </Card>
-          <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={goToMessages}>
-            <CardContent className="p-6 flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Messages</p>
-                <p className="text-2xl font-bold">0</p>
-              </div>
-              <MessageSquare className="h-8 w-8 text-primary" />
-            </CardContent>
+
+          {/* Messages - Center */}
+          <Card className="hover:shadow-lg transition-shadow">
+            <CardHeader>
+              <CardTitle className="flex items-center">
+                <MessageSquare className="h-5 w-5 mr-2 text-primary" />
+                Messages
+                <span className="ml-2"><MessageNotification /></span>
+                <Button size="sm" variant="outline" className="ml-2" onClick={goToMessages}>
+                  View Messages
+                </Button>
+              </CardTitle>
+              <CardDescription>
+                Check your conversations and study session requests
+              </CardDescription>
+            </CardHeader>
           </Card>
-          <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate("/marketplace")}>
-            <CardContent className="p-6 flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Helper Network</p>
-                <p className="text-2xl font-bold">Browse</p>
-              </div>
-              <Users className="h-8 w-8 text-primary" />
+
+          {/* Assignment Auctions - Right */}
+          <Card className="hover:shadow-lg transition-shadow cursor-pointer">
+            <CardHeader>
+              <CardTitle className="flex items-center">
+                <Gavel className="h-5 w-5 mr-2 text-primary" />
+                Assignment Auctions
+              </CardTitle>
+              <CardDescription>
+                Post tasks or assignments and let helpers bid on them
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button variant="outline" className="w-full" onClick={() => navigate("/auctions")}>Browse Auctions</Button>
             </CardContent>
           </Card>
         </div>
-
-        {/* Restore large Messages card below stat cards */}
-        <Card className="hover:shadow-lg transition-shadow mb-8">
-          <CardHeader>
-            <CardTitle className="flex items-center">
-              <MessageSquare className="h-5 w-5 mr-2 text-primary" />
-              Messages
-              <span className="ml-2"><MessageNotification /></span>
-              <Button size="sm" variant="outline" className="ml-2" onClick={goToMessages}>
-                View Messages
-              </Button>
-            </CardTitle>
-            <CardDescription>
-              Check your conversations and study session requests
-            </CardDescription>
-          </CardHeader>
-        </Card>
 
         {/* Helper/Requester Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
@@ -185,23 +183,6 @@ const Dashboard = () => {
           </Card>
         </div>
 
-        {/* Assignment Auctions Section */}
-        <div className="grid grid-cols-1 gap-6 mb-8">
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer">
-            <CardHeader>
-              <CardTitle className="flex items-center">
-                <Gavel className="h-5 w-5 mr-2 text-primary" />
-                Assignment Auctions
-              </CardTitle>
-              <CardDescription>
-                Post tasks or assignments and let helpers bid on them
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button variant="outline" className="w-full" onClick={() => navigate("/auctions")}>Browse Auctions</Button>
-            </CardContent>
-          </Card>
-        </div>
 
         {/* Profile Completion Prompt */}
         <Card className="border-orange-200 bg-orange-50">
