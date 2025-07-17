@@ -55,12 +55,17 @@ export default function AssignmentAuctions() {
 
       if (error) throw error;
       
-      // If no real profiles exist, use dummy data to show the auction flow
-      if (!data || data.length === 0) {
-        setProfiles(getDummyProfiles());
-      } else {
-        setProfiles(data);
-      }
+      // Combine real profiles with dummy data for demonstration
+      const realProfiles = data || [];
+      const dummyProfiles = getDummyProfiles();
+      
+      // Add role to real profiles based on their bio content or default to helper
+      const profilesWithRoles = realProfiles.map(profile => ({
+        ...profile,
+        role: (profile.bio && profile.bio.toLowerCase().includes('need help')) ? 'requester' as const : 'helper' as const
+      }));
+      
+      setProfiles([...profilesWithRoles, ...dummyProfiles]);
     } catch (error) {
       console.error("Error fetching profiles:", error);
       // Show dummy data even on error to demonstrate the feature
@@ -149,7 +154,7 @@ export default function AssignmentAuctions() {
     }
   ];
 
-  const handleContact = async (profileId: string, isHelper: boolean) => {
+  const handleContact = async (profile: Profile) => {
     if (!user) {
       toast({
         title: "Authentication Required",
@@ -158,13 +163,45 @@ export default function AssignmentAuctions() {
       });
       return;
     }
-    
-    // Navigate to messages page
-    navigate('/messages');
-    toast({
-      title: "Contact Feature",
-      description: `You can now message this ${isHelper ? 'helper' : 'requester'}`,
-    });
+
+    try {
+      const isHelper = profile.role === 'helper';
+      
+      // Create a study session request
+      const sessionData = {
+        requester_id: isHelper ? user.id : profile.user_id,
+        helper_id: isHelper ? profile.user_id : user.id,
+        subject: profile.major,
+        meeting_type: 'both' as const,
+        description: `Contact request from auction listing`,
+        price_amount: profile.pricing_amount || 0,
+        price_type: profile.pricing_type || 'free',
+        status: 'pending' as const
+      };
+
+      const { data: session, error } = await supabase
+        .from('study_sessions')
+        .insert(sessionData)
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      // Navigate to messages for this session
+      navigate('/messages', { state: { sessionId: session.id } });
+      
+      toast({
+        title: "Session Created",
+        description: `Started conversation with ${profile.full_name}`,
+      });
+    } catch (error) {
+      console.error('Error creating session:', error);
+      toast({
+        title: "Error",
+        description: "Failed to start conversation. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const filteredProfiles = profiles.filter((profile) => {
@@ -324,7 +361,7 @@ export default function AssignmentAuctions() {
                   <Button 
                     size="sm"
                     variant={isHelper ? "default" : "outline"}
-                    onClick={() => handleContact(profile.id, isHelper)}
+                    onClick={() => handleContact(profile)}
                     disabled={profile.user_id === user?.id}
                     className={isHelper ? 'bg-green-600 hover:bg-green-700' : 'border-orange-500 text-orange-600 hover:bg-orange-50'}
                   >
