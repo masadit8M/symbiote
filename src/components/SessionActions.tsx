@@ -5,6 +5,7 @@ import { CheckCircle, XCircle, Loader2, Clock, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { PaymentButton } from "./PaymentButton";
+import { PaymentCompletionDialog } from "./PaymentCompletionDialog";
 
 interface StudySession {
   id: string;
@@ -30,7 +31,14 @@ interface SessionActionsProps {
 
 export const SessionActions = ({ session, currentUserId, onUpdate }: SessionActionsProps) => {
   const [isLoading, setIsLoading] = useState(false);
-  const [helperProfile, setHelperProfile] = useState<{ email: string; full_name: string } | null>(null);
+  const [helperProfile, setHelperProfile] = useState<{ 
+    email: string; 
+    full_name: string;
+    payment_account_type: string | null;
+    payment_account_number: string | null;
+    payment_account_name: string | null;
+  } | null>(null);
+  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -38,7 +46,7 @@ export const SessionActions = ({ session, currentUserId, onUpdate }: SessionActi
       try {
         const { data, error } = await supabase
           .from('profiles')
-          .select('email, full_name')
+          .select('email, full_name, payment_account_type, payment_account_number, payment_account_name')
           .eq('user_id', session.helper_id)
           .single();
 
@@ -123,6 +131,12 @@ export const SessionActions = ({ session, currentUserId, onUpdate }: SessionActi
         title: "Session Completed",
         description: "Session marked as completed and funds have been released.",
       });
+      
+      // Show payment dialog for requester on paid sessions
+      if (isRequester && hasPaidAmount) {
+        setShowPaymentDialog(true);
+      }
+      
       onUpdate();
     } catch (error) {
       console.error('Error completing session:', error);
@@ -378,6 +392,19 @@ export const SessionActions = ({ session, currentUserId, onUpdate }: SessionActi
           </Button>
         )}
       </div>
+
+      {/* Payment Completion Dialog */}
+      {helperProfile && (
+        <PaymentCompletionDialog
+          open={showPaymentDialog}
+          onOpenChange={setShowPaymentDialog}
+          helperName={helperProfile.full_name}
+          paymentAccountType={helperProfile.payment_account_type}
+          paymentAccountNumber={helperProfile.payment_account_number}
+          paymentAccountName={helperProfile.payment_account_name}
+          amount={session.price_amount || 0}
+        />
+      )}
     </div>
   );
 };
