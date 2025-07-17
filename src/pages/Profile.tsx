@@ -96,8 +96,8 @@ const Profile = () => {
           payment_account_type: data.payment_account_type || null,
           payment_account_number: data.payment_account_number || null,
           payment_account_name: data.payment_account_name || null,
-          pricing_type: data.pricing_type || null,
-          pricing_amount: data.pricing_amount || null,
+          pricing_type: (data as any).pricing_type || null,
+          pricing_amount: (data as any).pricing_amount || null,
         });
       }
     } catch (error) {

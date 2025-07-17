@@ -11,17 +11,9 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
-interface Profile {
-  id: string;
-  full_name: string;
-  email: string;
-  bio: string | null;
-  major: string;
-  avatar_url: string | null;
-  location_address: string | null;
-  pricing_type: string | null;
-  pricing_amount: number | null;
-}
+import { Tables } from "@/integrations/supabase/types";
+
+type Profile = Tables<"profiles">;
 
 const HelperMarketplace = () => {
   const { user } = useAuth();
@@ -128,19 +120,19 @@ const HelperMarketplace = () => {
         <div>
           <p className="text-xs font-medium mb-1">Pricing</p>
           <div className="flex items-center space-x-2">
-            {profile.pricing_type === 'free' && (
+            {(profile as any).pricing_type === 'free' && (
               <Badge variant="outline" className="text-xs text-green-600">Free</Badge>
             )}
-            {profile.pricing_type === 'hourly' && profile.pricing_amount && (
-              <Badge variant="outline" className="text-xs">${profile.pricing_amount}/hour</Badge>
+            {(profile as any).pricing_type === 'hourly' && (profile as any).pricing_amount && (
+              <Badge variant="outline" className="text-xs">${(profile as any).pricing_amount}/hour</Badge>
             )}
-            {profile.pricing_type === 'daily' && profile.pricing_amount && (
-              <Badge variant="outline" className="text-xs">${profile.pricing_amount}/day</Badge>
+            {(profile as any).pricing_type === 'daily' && (profile as any).pricing_amount && (
+              <Badge variant="outline" className="text-xs">${(profile as any).pricing_amount}/day</Badge>
             )}
-            {profile.pricing_type === 'monthly' && profile.pricing_amount && (
-              <Badge variant="outline" className="text-xs">${profile.pricing_amount}/month</Badge>
+            {(profile as any).pricing_type === 'monthly' && (profile as any).pricing_amount && (
+              <Badge variant="outline" className="text-xs">${(profile as any).pricing_amount}/month</Badge>
             )}
-            {!profile.pricing_type && (
+            {!(profile as any).pricing_type && (
               <Badge variant="outline" className="text-xs text-muted-foreground">Not specified</Badge>
             )}
           </div>
