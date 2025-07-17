@@ -15,15 +15,25 @@ serve(async (req) => {
     const { sessionId } = await req.json();
     console.log('Complete session called with sessionId:', sessionId);
     
+    // Use service role key for database operations
+    const supabaseService = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
+    );
+
     const supabaseClient = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
       Deno.env.get("SUPABASE_ANON_KEY") ?? ""
     );
 
     // Get authenticated user
-    const authHeader = req.headers.get("Authorization")!;
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      throw new Error("No authorization header provided");
+    }
+    
     const token = authHeader.replace("Bearer ", "");
-    const { data } = await supabaseClient.auth.getUser(token);
+    const { data, error: userError } = await supabaseClient.auth.getUser(token);
     const user = data.user;
     
     console.log('Authenticated user:', user?.id);
@@ -33,14 +43,22 @@ serve(async (req) => {
       throw new Error("User not authenticated");
     }
 
-    // Get session details to verify user is part of the session
-    const { data: session, error: sessionError } = await supabaseClient
+    // Get session details using service role to bypass RLS
+    const { data: session, error: sessionError } = await supabaseService
       .from('study_sessions')
       .select('*')
       .eq('id', sessionId)
-      .single();
+      .maybeSingle();
 
-    if (sessionError || !session) {
+    console.log('Session query result:', { session, sessionError });
+
+    if (sessionError) {
+      console.error('Session query error:', sessionError);
+      throw new Error(`Database error: ${sessionError.message}`);
+    }
+    
+    if (!session) {
+      console.log('Session not found with ID:', sessionId);
       throw new Error("Session not found");
     }
 
@@ -49,8 +67,8 @@ serve(async (req) => {
       throw new Error("Unauthorized to complete this session");
     }
 
-    // Update session status to completed
-    const { error: updateError } = await supabaseClient
+    // Update session status to completed using service role
+    const { error: updateError } = await supabaseService
       .from('study_sessions')
       .update({ 
         status: 'completed',
@@ -59,23 +77,30 @@ serve(async (req) => {
       .eq('id', sessionId);
 
     if (updateError) {
-      throw new Error('Failed to update session status');
+      console.error('Update session error:', updateError);
+      throw new Error(`Failed to update session status: ${updateError.message}`);
     }
 
-    // Find the payment transaction for this session
-    const { data: transaction, error: transactionError } = await supabaseClient
+    console.log('Session status updated to completed');
+
+    // Find the payment transaction for this session using service role
+    const { data: transaction, error: transactionError } = await supabaseService
       .from('payment_transactions')
       .select('*')
       .eq('session_id', sessionId)
       .eq('payment_status', 'paid')
-      .single();
+      .maybeSingle();
+
+    console.log('Payment transaction query result:', { transaction, transactionError });
+
+    if (transactionError) {
+      console.error('Transaction query error:', transactionError);
+      // Don't throw error if no transaction found, session can still be completed
+    }
 
     if (transaction) {
+      console.log('Found paid transaction, releasing escrow funds');
       // Release funds from escrow
-      const supabaseService = createClient(
-        Deno.env.get("SUPABASE_URL") ?? "",
-        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
-      );
 
       const { error: escrowError } = await supabaseService
         .from('escrow_payments')

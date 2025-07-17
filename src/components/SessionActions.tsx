@@ -191,46 +191,125 @@ export const SessionActions = ({ session, currentUserId, onUpdate }: SessionActi
         {getStatusBadge()}
       </div>
 
-      {/* Payment Section - Only show for paid sessions */}
-      {hasPaidAmount && isRequester && session.status === 'pending' && (
+      {/* Payment Section - Show for paid sessions */}
+      {hasPaidAmount && (
         <div className="border rounded-lg p-3 bg-card">
-          <div className="flex items-center gap-2 mb-2">
-            <Clock className="h-4 w-4 text-muted-foreground" />
-            <span className="text-sm font-medium">Payment Required</span>
-          </div>
-          
-          {helperProfile && (
-            <div className="mb-3 p-2 bg-muted/50 rounded text-sm">
-              <div className="flex items-center gap-2">
-                <Mail className="h-3 w-3 text-muted-foreground" />
-                <span className="text-muted-foreground">Payment will be sent to:</span>
+          {/* Payment section for pending sessions (requester needs to pay) */}
+          {session.status === 'pending' && isRequester && (
+            <>
+              <div className="flex items-center gap-2 mb-2">
+                <Clock className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm font-medium">Payment Required</span>
               </div>
-              <div className="font-medium text-primary mt-1">
-                {helperProfile.full_name} ({helperProfile.email})
+              
+              {helperProfile && (
+                <div className="mb-3 p-2 bg-muted/50 rounded text-sm">
+                  <div className="flex items-center gap-2">
+                    <Mail className="h-3 w-3 text-muted-foreground" />
+                    <span className="text-muted-foreground">Payment will be sent to:</span>
+                  </div>
+                  <div className="font-medium text-primary mt-1">
+                    {helperProfile.full_name} ({helperProfile.email})
+                  </div>
+                </div>
+              )}
+              
+              <div className="space-y-2 text-xs text-muted-foreground mb-3">
+                <div className="flex justify-between">
+                  <span>Session fee:</span>
+                  <span>Rp {session.price_amount?.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Platform fee (5%):</span>
+                  <span>Rp {session.price_amount ? Math.round(session.price_amount * 0.05).toLocaleString() : 0}</span>
+                </div>
+                <div className="flex justify-between font-medium border-t pt-1">
+                  <span>Total:</span>
+                  <span>Rp {session.price_amount ? Math.round(session.price_amount * 1.05).toLocaleString() : 0}</span>
+                </div>
+              </div>
+              
+              <PaymentButton
+                sessionId={session.id}
+                amount={session.price_amount}
+                className="w-full"
+              />
+            </>
+          )}
+
+          {/* Payment information for completed sessions */}
+          {session.status === 'completed' && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 mb-2">
+                <CheckCircle className="h-4 w-4 text-green-600" />
+                <span className="text-sm font-medium text-green-600">Payment Completed</span>
+              </div>
+              
+              {helperProfile && (
+                <div className="mb-3 p-2 bg-green-50 border border-green-200 rounded text-sm">
+                  <div className="flex items-center gap-2">
+                    <Mail className="h-3 w-3 text-green-600" />
+                    <span className="text-green-700">Payment sent to:</span>
+                  </div>
+                  <div className="font-medium text-green-800 mt-1">
+                    {helperProfile.full_name} ({helperProfile.email})
+                  </div>
+                </div>
+              )}
+              
+              <div className="space-y-1 text-xs text-muted-foreground">
+                <div className="flex justify-between">
+                  <span>Session fee:</span>
+                  <span>Rp {session.price_amount?.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Platform fee (5%):</span>
+                  <span>Rp {session.price_amount ? Math.round(session.price_amount * 0.05).toLocaleString() : 0}</span>
+                </div>
+                <div className="flex justify-between font-medium border-t pt-1">
+                  <span>Total paid:</span>
+                  <span>Rp {session.price_amount ? Math.round(session.price_amount * 1.05).toLocaleString() : 0}</span>
+                </div>
               </div>
             </div>
           )}
-          
-          <div className="space-y-2 text-xs text-muted-foreground mb-3">
-            <div className="flex justify-between">
-              <span>Session fee:</span>
-              <span>Rp {session.price_amount?.toLocaleString()}</span>
+
+          {/* Payment information for accepted sessions */}
+          {session.status === 'accepted' && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 mb-2">
+                <Clock className="h-4 w-4 text-blue-600" />
+                <span className="text-sm font-medium text-blue-600">Payment in Escrow</span>
+              </div>
+              
+              {helperProfile && (
+                <div className="mb-3 p-2 bg-blue-50 border border-blue-200 rounded text-sm">
+                  <div className="flex items-center gap-2">
+                    <Mail className="h-3 w-3 text-blue-600" />
+                    <span className="text-blue-700">Payment will be released to:</span>
+                  </div>
+                  <div className="font-medium text-blue-800 mt-1">
+                    {helperProfile.full_name} ({helperProfile.email})
+                  </div>
+                </div>
+              )}
+              
+              <div className="space-y-1 text-xs text-muted-foreground">
+                <div className="flex justify-between">
+                  <span>Session fee:</span>
+                  <span>Rp {session.price_amount?.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Platform fee (5%):</span>
+                  <span>Rp {session.price_amount ? Math.round(session.price_amount * 0.05).toLocaleString() : 0}</span>
+                </div>
+                <div className="flex justify-between font-medium border-t pt-1">
+                  <span>Total in escrow:</span>
+                  <span>Rp {session.price_amount ? Math.round(session.price_amount * 1.05).toLocaleString() : 0}</span>
+                </div>
+              </div>
             </div>
-            <div className="flex justify-between">
-              <span>Platform fee (5%):</span>
-              <span>Rp {session.price_amount ? Math.round(session.price_amount * 0.05).toLocaleString() : 0}</span>
-            </div>
-            <div className="flex justify-between font-medium border-t pt-1">
-              <span>Total:</span>
-              <span>Rp {session.price_amount ? Math.round(session.price_amount * 1.05).toLocaleString() : 0}</span>
-            </div>
-          </div>
-          
-          <PaymentButton
-            sessionId={session.id}
-            amount={session.price_amount}
-            className="w-full"
-          />
+          )}
         </div>
       )}
 
