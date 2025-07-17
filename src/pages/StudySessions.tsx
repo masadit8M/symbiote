@@ -17,6 +17,10 @@ interface StudySession {
   price_amount?: number;
   proposed_by?: string;
   negotiation_log?: any;
+  meeting_type?: 'in_person' | 'virtual' | 'both';
+  description?: string;
+  duration_minutes?: number;
+  location_address?: string;
 }
 
 const StudySessions = () => {
@@ -34,7 +38,7 @@ const StudySessions = () => {
     setLoading(true);
     const { data, error } = await supabase
       .from('study_sessions')
-      .select('id, subject, status, scheduled_at, helper_id, requester_id, created_at, price_type, price_amount, proposed_by, negotiation_log')
+      .select('id, subject, status, scheduled_at, helper_id, requester_id, created_at, price_type, price_amount, proposed_by, negotiation_log, meeting_type, description, duration_minutes, location_address')
       .or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`)
       .order('created_at', { ascending: false });
     if (!error && data) setSessions(data);
@@ -148,8 +152,21 @@ const StudySessions = () => {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div>Date: {session.scheduled_at ? new Date(session.scheduled_at).toLocaleString() : 'TBD'}</div>
-                <div>Price: {session.price_type === 'free' ? 'Free' : `${session.price_amount?.toLocaleString()} Rupiah/hour`}</div>
+                <div className="space-y-2">
+                  <div><span className="font-medium">Subject:</span> {session.subject}</div>
+                  <div><span className="font-medium">Date:</span> {session.scheduled_at ? new Date(session.scheduled_at).toLocaleString() : 'TBD'}</div>
+                  <div><span className="font-medium">Price:</span> {session.price_type === 'free' ? 'Free' : `${session.price_amount?.toLocaleString()} Rupiah/hour`}</div>
+                  <div><span className="font-medium">Meeting Type:</span> {session.meeting_type === 'in_person' ? 'In Person' : session.meeting_type === 'virtual' ? 'Virtual' : 'Both'}</div>
+                  {session.description && (
+                    <div><span className="font-medium">Description:</span> {session.description}</div>
+                  )}
+                  {session.duration_minutes && (
+                    <div><span className="font-medium">Duration:</span> {session.duration_minutes} minutes</div>
+                  )}
+                  {session.location_address && (
+                    <div><span className="font-medium">Location:</span> {session.location_address}</div>
+                  )}
+                </div>
                 {(() => {
                   try {
                     const negotiationLog = typeof session.negotiation_log === 'string' 
