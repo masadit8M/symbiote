@@ -274,6 +274,8 @@ export type Database = {
           preferred_meeting_type:
             | Database["public"]["Enums"]["meeting_type"]
             | null
+          pricing_amount: number | null
+          pricing_type: string | null
           university: string
           updated_at: string
           user_id: string
@@ -301,6 +303,8 @@ export type Database = {
           preferred_meeting_type?:
             | Database["public"]["Enums"]["meeting_type"]
             | null
+          pricing_amount?: number | null
+          pricing_type?: string | null
           university: string
           updated_at?: string
           user_id: string
@@ -328,6 +332,8 @@ export type Database = {
           preferred_meeting_type?:
             | Database["public"]["Enums"]["meeting_type"]
             | null
+          pricing_amount?: number | null
+          pricing_type?: string | null
           university?: string
           updated_at?: string
           user_id?: string

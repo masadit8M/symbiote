@@ -555,6 +555,39 @@ const Profile = () => {
                 placeholder="Enter the name on your account"
               />
             </div>
+
+            <div>
+              <Label htmlFor="pricing_type">Pricing Type</Label>
+              <Select value={profile.pricing_type || ""} onValueChange={(value) => 
+                setProfile(prev => ({ ...prev, pricing_type: value || null, pricing_amount: value === 'free' ? 0 : prev.pricing_amount }))
+              }>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select pricing type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="free">Free</SelectItem>
+                  <SelectItem value="hourly">Per Hour</SelectItem>
+                  <SelectItem value="daily">Per Day</SelectItem>
+                  <SelectItem value="monthly">Per Month</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {profile.pricing_type && profile.pricing_type !== 'free' && (
+              <div>
+                <Label htmlFor="pricing_amount">Amount ($)</Label>
+                <Input
+                  id="pricing_amount"
+                  type="number"
+                  value={profile.pricing_amount || ""}
+                  onChange={(e) => setProfile(prev => ({ 
+                    ...prev, 
+                    pricing_amount: e.target.value ? parseInt(e.target.value) : null 
+                  }))}
+                  placeholder="Enter your rate"
+                />
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

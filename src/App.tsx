@@ -18,6 +18,7 @@ import NotFound from "./pages/NotFound";
 import StudySessions from "./pages/StudySessions";
 import StudyPartners from "./pages/StudyPartners";
 import AssignmentAuctions from "./pages/AssignmentAuctions";
+import HelperMarketplace from "./pages/HelperMarketplace";
 
 const queryClient = new QueryClient();
 
@@ -79,6 +80,11 @@ const App = () => (
             <Route path="/auctions" element={
               <ProtectedRoute>
                 <AssignmentAuctions />
+              </ProtectedRoute>
+            } />
+            <Route path="/marketplace" element={
+              <ProtectedRoute>
+                <HelperMarketplace />
               </ProtectedRoute>
             } />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

@@ -11,9 +11,17 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
-import { Tables } from "@/integrations/supabase/types";
-
-type Profile = Tables<"profiles">;
+interface Profile {
+  id: string;
+  full_name: string;
+  email: string;
+  bio: string | null;
+  major: string;
+  avatar_url: string | null;
+  location_address: string | null;
+  pricing_type: string | null;
+  pricing_amount: number | null;
+}
 
 const HelperMarketplace = () => {
   const { user } = useAuth();
@@ -34,15 +42,20 @@ const HelperMarketplace = () => {
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('*')
+        .select('id, full_name, email, bio, major, avatar_url, location_address, pricing_type, pricing_amount')
         .neq('user_id', user?.id);
 
       if (error) throw error;
 
-      // For now, we'll show all profiles in both sections
-      // Later we can add a field to distinguish helpers vs requesters
-      setHelpers(data || []);
-      setRequesters(data || []);
+      // Transform data to match Profile interface
+      const profiles = (data || []).map(profile => ({
+        ...profile,
+        pricing_type: profile.pricing_type || null,
+        pricing_amount: profile.pricing_amount || null,
+      }));
+
+      setHelpers(profiles);
+      setRequesters(profiles);
     } catch (error) {
       console.error('Error fetching profiles:', error);
       toast({
@@ -120,19 +133,19 @@ const HelperMarketplace = () => {
         <div>
           <p className="text-xs font-medium mb-1">Pricing</p>
           <div className="flex items-center space-x-2">
-            {(profile as any).pricing_type === 'free' && (
+            {profile.pricing_type === 'free' && (
               <Badge variant="outline" className="text-xs text-green-600">Free</Badge>
             )}
-            {(profile as any).pricing_type === 'hourly' && (profile as any).pricing_amount && (
-              <Badge variant="outline" className="text-xs">${(profile as any).pricing_amount}/hour</Badge>
+            {profile.pricing_type === 'hourly' && profile.pricing_amount && (
+              <Badge variant="outline" className="text-xs">${profile.pricing_amount}/hour</Badge>
             )}
-            {(profile as any).pricing_type === 'daily' && (profile as any).pricing_amount && (
-              <Badge variant="outline" className="text-xs">${(profile as any).pricing_amount}/day</Badge>
+            {profile.pricing_type === 'daily' && profile.pricing_amount && (
+              <Badge variant="outline" className="text-xs">${profile.pricing_amount}/day</Badge>
             )}
-            {(profile as any).pricing_type === 'monthly' && (profile as any).pricing_amount && (
-              <Badge variant="outline" className="text-xs">${(profile as any).pricing_amount}/month</Badge>
+            {profile.pricing_type === 'monthly' && profile.pricing_amount && (
+              <Badge variant="outline" className="text-xs">${profile.pricing_amount}/month</Badge>
             )}
-            {!(profile as any).pricing_type && (
+            {!profile.pricing_type && (
               <Badge variant="outline" className="text-xs text-muted-foreground">Not specified</Badge>
             )}
           </div>
