@@ -20,6 +20,7 @@ interface Profile {
   pricing_type?: string;
   pricing_amount?: number;
   user_id: string;
+  role?: 'helper' | 'requester'; // Add role field
 }
 
 interface TimelineEntry {
@@ -83,7 +84,8 @@ export default function AssignmentAuctions() {
       major: "Mathematics",
       location_address: "Jakarta, Indonesia",
       pricing_type: "hourly",
-      pricing_amount: 25
+      pricing_amount: 25,
+      role: "helper"
     },
     {
       id: "dummy-2",
@@ -94,7 +96,8 @@ export default function AssignmentAuctions() {
       major: "Chemistry",
       location_address: "Bandung, Indonesia", 
       pricing_type: "hourly",
-      pricing_amount: 15
+      pricing_amount: 15,
+      role: "requester"
     },
     {
       id: "dummy-3",
@@ -105,7 +108,8 @@ export default function AssignmentAuctions() {
       major: "Computer Science",
       location_address: "Surabaya, Indonesia",
       pricing_type: "daily", 
-      pricing_amount: 150
+      pricing_amount: 150,
+      role: "helper"
     },
     {
       id: "dummy-4",
@@ -116,7 +120,8 @@ export default function AssignmentAuctions() {
       major: "Physics", 
       location_address: "Yogyakarta, Indonesia",
       pricing_type: "hourly",
-      pricing_amount: 20
+      pricing_amount: 20,
+      role: "requester"
     },
     {
       id: "dummy-5", 
@@ -127,7 +132,8 @@ export default function AssignmentAuctions() {
       major: "Design",
       location_address: "Jakarta, Indonesia", 
       pricing_type: "monthly",
-      pricing_amount: 400
+      pricing_amount: 400,
+      role: "helper"
     },
     {
       id: "dummy-6",
@@ -138,7 +144,8 @@ export default function AssignmentAuctions() {
       major: "Business",
       location_address: "Medan, Indonesia",
       pricing_type: "hourly", 
-      pricing_amount: 18
+      pricing_amount: 18,
+      role: "requester"
     }
   ];
 
@@ -251,7 +258,7 @@ export default function AssignmentAuctions() {
       {/* Timeline Feed */}
       <div className="space-y-4">
         {filteredProfiles.map((profile) => {
-          const isHelper = profile.pricing_type && profile.pricing_amount !== undefined;
+          const isHelper = profile.role === 'helper';
           return (
             <Card 
               key={profile.id} 
