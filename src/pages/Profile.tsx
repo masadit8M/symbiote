@@ -26,6 +26,9 @@ interface ProfileData {
   age: number | null;
   gender: 'male' | 'female' | 'non_binary' | 'prefer_not_to_say' | null;
   avatar_url: string | null;
+  payment_account_type: string | null;
+  payment_account_number: string | null;
+  payment_account_name: string | null;
 }
 
 const Profile = () => {
@@ -48,6 +51,9 @@ const Profile = () => {
     age: null,
     gender: null,
     avatar_url: null,
+    payment_account_type: null,
+    payment_account_number: null,
+    payment_account_name: null,
   });
 
   useEffect(() => {
@@ -83,6 +89,9 @@ const Profile = () => {
           age: data.age,
           gender: data.gender,
           avatar_url: data.avatar_url || null,
+          payment_account_type: data.payment_account_type || null,
+          payment_account_number: data.payment_account_number || null,
+          payment_account_name: data.payment_account_name || null,
         });
       }
     } catch (error) {
@@ -491,6 +500,54 @@ const Profile = () => {
                   </div>
                 )}
               </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle>Payment Information</CardTitle>
+            <CardDescription>
+              Add your payment account details to receive payments when helping other students
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <Label htmlFor="payment_account_type">Payment Account Type</Label>
+              <Select value={profile.payment_account_type || ""} onValueChange={(value) => 
+                setProfile(prev => ({ ...prev, payment_account_type: value || null }))
+              }>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select payment method" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                  <SelectItem value="gopay">GoPay</SelectItem>
+                  <SelectItem value="ovo">OVO</SelectItem>
+                  <SelectItem value="dana">DANA</SelectItem>
+                  <SelectItem value="shopeepay">ShopeePay</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label htmlFor="payment_account_number">Account Number</Label>
+              <Input
+                id="payment_account_number"
+                value={profile.payment_account_number || ""}
+                onChange={(e) => setProfile(prev => ({ ...prev, payment_account_number: e.target.value }))}
+                placeholder="Enter your account number or phone number"
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="payment_account_name">Account Name</Label>
+              <Input
+                id="payment_account_name"
+                value={profile.payment_account_name || ""}
+                onChange={(e) => setProfile(prev => ({ ...prev, payment_account_name: e.target.value }))}
+                placeholder="Enter the name on your account"
+              />
             </div>
           </CardContent>
         </Card>

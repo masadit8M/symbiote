@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle, XCircle, Loader2, Clock } from "lucide-react";
+import { CheckCircle, XCircle, Loader2, Clock, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { PaymentButton } from "./PaymentButton";
@@ -30,7 +30,27 @@ interface SessionActionsProps {
 
 export const SessionActions = ({ session, currentUserId, onUpdate }: SessionActionsProps) => {
   const [isLoading, setIsLoading] = useState(false);
+  const [helperProfile, setHelperProfile] = useState<{ email: string; full_name: string } | null>(null);
   const { toast } = useToast();
+
+  useEffect(() => {
+    const fetchHelperProfile = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('email, full_name')
+          .eq('user_id', session.helper_id)
+          .single();
+
+        if (error) throw error;
+        setHelperProfile(data);
+      } catch (error) {
+        console.error('Error fetching helper profile:', error);
+      }
+    };
+
+    fetchHelperProfile();
+  }, [session.helper_id]);
 
   const handleApprove = async () => {
     try {
@@ -178,6 +198,34 @@ export const SessionActions = ({ session, currentUserId, onUpdate }: SessionActi
             <Clock className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm font-medium">Payment Required</span>
           </div>
+          
+          {helperProfile && (
+            <div className="mb-3 p-2 bg-muted/50 rounded text-sm">
+              <div className="flex items-center gap-2">
+                <Mail className="h-3 w-3 text-muted-foreground" />
+                <span className="text-muted-foreground">Payment will be sent to:</span>
+              </div>
+              <div className="font-medium text-primary mt-1">
+                {helperProfile.full_name} ({helperProfile.email})
+              </div>
+            </div>
+          )}
+          
+          <div className="space-y-2 text-xs text-muted-foreground mb-3">
+            <div className="flex justify-between">
+              <span>Session fee:</span>
+              <span>Rp {session.price_amount?.toLocaleString()}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Platform fee (5%):</span>
+              <span>Rp {session.price_amount ? Math.round(session.price_amount * 0.05).toLocaleString() : 0}</span>
+            </div>
+            <div className="flex justify-between font-medium border-t pt-1">
+              <span>Total:</span>
+              <span>Rp {session.price_amount ? Math.round(session.price_amount * 1.05).toLocaleString() : 0}</span>
+            </div>
+          </div>
+          
           <PaymentButton
             sessionId={session.id}
             amount={session.price_amount}

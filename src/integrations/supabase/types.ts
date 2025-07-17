@@ -167,6 +167,9 @@ export type Database = {
           location_lat: number | null
           location_lng: number | null
           major: string
+          payment_account_name: string | null
+          payment_account_number: string | null
+          payment_account_type: string | null
           preferred_meeting_type:
             | Database["public"]["Enums"]["meeting_type"]
             | null
@@ -191,6 +194,9 @@ export type Database = {
           location_lat?: number | null
           location_lng?: number | null
           major: string
+          payment_account_name?: string | null
+          payment_account_number?: string | null
+          payment_account_type?: string | null
           preferred_meeting_type?:
             | Database["public"]["Enums"]["meeting_type"]
             | null
@@ -215,6 +221,9 @@ export type Database = {
           location_lat?: number | null
           location_lng?: number | null
           major?: string
+          payment_account_name?: string | null
+          payment_account_number?: string | null
+          payment_account_type?: string | null
           preferred_meeting_type?:
             | Database["public"]["Enums"]["meeting_type"]
             | null
