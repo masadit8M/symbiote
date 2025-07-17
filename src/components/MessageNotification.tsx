@@ -1,16 +1,19 @@
-import { Mail, Check } from "lucide-react";
+import { Mail, Check, ChevronDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useUnreadMessages } from "@/hooks/useUnreadMessages";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useNavigate } from "react-router-dom";
 
 const MessageNotification = () => {
   const { unreadCount, loading, clearAllNotifications, refreshCount } = useUnreadMessages();
   const { user } = useAuth();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [forceHideBadge, setForceHideBadge] = useState(false);
 
   // If new messages arrive, show the badge again
@@ -62,29 +65,40 @@ const MessageNotification = () => {
   }
 
   return (
-    <div className="relative flex items-center space-x-1">
-      <div className="relative">
-        <Mail className="h-5 w-5" />
-        {unreadCount > 0 && !forceHideBadge && (
-          <Badge
-            variant="destructive"
-            className="absolute -top-2 -right-2 h-5 w-5 p-0 flex items-center justify-center text-xs font-bold min-w-[20px] rounded-full"
-          >
-            {unreadCount > 99 ? '99+' : unreadCount}
-          </Badge>
-        )}
-      </div>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={handleMarkAllRead}
-        className="h-7 px-2 text-xs"
-        title="Mark all messages as read"
-      >
-        <Check className="h-3 w-3 mr-1" />
-        Read All
-      </Button>
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="relative flex items-center gap-2 p-2">
+          <div className="relative">
+            <Mail className="h-5 w-5" />
+            {unreadCount > 0 && !forceHideBadge && (
+              <Badge
+                variant="destructive"
+                className="absolute -top-2 -right-2 h-5 w-5 p-0 flex items-center justify-center text-xs font-bold min-w-[20px] rounded-full"
+              >
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </Badge>
+            )}
+          </div>
+          <span className="text-sm font-medium">Messages</span>
+          <ChevronDown className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        <div className="p-3 border-b">
+          <p className="text-sm text-muted-foreground">
+            Check your conversations and study session requests
+          </p>
+        </div>
+        <DropdownMenuItem onClick={handleMarkAllRead}>
+          <Check className="h-4 w-4 mr-2" />
+          Read All
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => navigate('/messages')}>
+          <Mail className="h-4 w-4 mr-2" />
+          View Messages
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 };
 

@@ -1,74 +1,64 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Clock, DollarSign, GraduationCap, MapPin, User } from "lucide-react";
+import { MapPin, User, HandHeart, Users } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { formatDistanceToNow } from "date-fns";
+import { useNavigate } from "react-router-dom";
 
-interface AssignmentAuction {
+interface Profile {
   id: string;
-  title: string;
-  description: string;
-  subject: string;
-  difficulty_level: string;
-  budget_min: number;
-  budget_max: number;
-  preferred_major?: string;
-  preferred_age_min?: number;
-  preferred_age_max?: number;
-  preferred_city?: string;
-  preferred_university?: string;
-  expires_at: string;
-  created_at: string;
-  requester_id: string;
-  profiles?: {
-    full_name: string;
-    university: string;
-    major: string;
-  } | null;
+  full_name: string;
+  email: string;
+  bio?: string;
+  major: string;
+  location_address?: string;
+  pricing_type?: string;
+  pricing_amount?: number;
+  user_id: string;
+}
+
+interface TimelineEntry {
+  id: string;
+  type: 'helper' | 'requester';
+  profile: Profile;
+  isHelper: boolean;
 }
 
 export default function AssignmentAuctions() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [auctions, setAuctions] = useState<AssignmentAuction[]>([]);
+  const navigate = useNavigate();
+  const [profiles, setProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
-  const [subjectFilter, setSubjectFilter] = useState("");
-  const [difficultyFilter, setDifficultyFilter] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
+  const [specialtyFilter, setSpecialtyFilter] = useState("");
 
   useEffect(() => {
-    fetchAuctions();
+    fetchProfiles();
   }, []);
 
-  const fetchAuctions = async () => {
+  const fetchProfiles = async () => {
     try {
       const { data, error } = await supabase
-        .from("assignment_auctions")
-        .select(`
-          *,
-          profiles!requester_id (
-            full_name,
-            university,
-            major
-          )
-        `)
-        .eq("status", "open")
-        .gt("expires_at", new Date().toISOString())
+        .from("profiles")
+        .select("*")
+        .not("pricing_type", "is", null)
+        .not("pricing_amount", "is", null)
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      setAuctions((data as unknown as AssignmentAuction[]) || []);
+      setProfiles(data || []);
     } catch (error) {
-      console.error("Error fetching auctions:", error);
+      console.error("Error fetching profiles:", error);
       toast({
         title: "Error",
-        description: "Failed to load assignment auctions",
+        description: "Failed to load marketplace",
         variant: "destructive",
       });
     } finally {
@@ -76,42 +66,47 @@ export default function AssignmentAuctions() {
     }
   };
 
-  const handlePlaceBid = async (auctionId: string) => {
+  const handleContact = async (profileId: string, isHelper: boolean) => {
     if (!user) {
       toast({
         title: "Authentication Required",
-        description: "Please sign in to place a bid",
+        description: "Please sign in to contact helpers and requesters",
         variant: "destructive",
       });
       return;
     }
     
-    // Navigate to bid placement page (to be implemented)
+    // Navigate to messages page
+    navigate('/messages');
     toast({
-      title: "Coming Soon",
-      description: "Bid placement feature will be available soon",
+      title: "Contact Feature",
+      description: `You can now message this ${isHelper ? 'helper' : 'requester'}`,
     });
   };
 
-  const filteredAuctions = auctions.filter((auction) => {
+  const filteredProfiles = profiles.filter((profile) => {
     const matchesSearch = 
-      auction.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      auction.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      auction.subject.toLowerCase().includes(searchTerm.toLowerCase());
+      profile.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      profile.major.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (profile.bio && profile.bio.toLowerCase().includes(searchTerm.toLowerCase()));
     
-    const matchesSubject = !subjectFilter || auction.subject === subjectFilter;
-    const matchesDifficulty = !difficultyFilter || auction.difficulty_level === difficultyFilter;
+    const matchesLocation = !locationFilter || 
+      (profile.location_address && profile.location_address.toLowerCase().includes(locationFilter.toLowerCase()));
+    const matchesSpecialty = !specialtyFilter || profile.major === specialtyFilter;
     
-    return matchesSearch && matchesSubject && matchesDifficulty;
+    return matchesSearch && matchesLocation && matchesSpecialty;
   });
 
-  const getDifficultyColor = (difficulty: string) => {
-    switch (difficulty) {
-      case "beginner": return "bg-green-100 text-green-800";
-      case "intermediate": return "bg-yellow-100 text-yellow-800";
-      case "advanced": return "bg-red-100 text-red-800";
-      default: return "bg-gray-100 text-gray-800";
-    }
+  const formatPricing = (pricingType?: string, pricingAmount?: number) => {
+    if (pricingType === "free") return "Free";
+    if (!pricingAmount) return "Contact for pricing";
+    return `$${pricingAmount}/${pricingType}`;
+  };
+
+  const getCity = (address?: string) => {
+    if (!address) return "Location not specified";
+    const parts = address.split(',');
+    return parts[parts.length - 2]?.trim() || parts[0];
   };
 
   if (loading) {
@@ -137,25 +132,30 @@ export default function AssignmentAuctions() {
   return (
     <div className="container mx-auto p-6 space-y-6">
       <div className="text-center space-y-2">
-        <h1 className="text-3xl font-bold">Assignment Auctions</h1>
+        <h1 className="text-3xl font-bold">Helper & Requester Network</h1>
         <p className="text-muted-foreground">
-          Find assignments to help with or post your own for assistance
+          Connect with helpers who can assist you or offer your services to those in need
         </p>
       </div>
 
       {/* Filters */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Input
-          placeholder="Search assignments..."
+          placeholder="Search people..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
-        <Select value={subjectFilter} onValueChange={setSubjectFilter}>
+        <Input
+          placeholder="Filter by city..."
+          value={locationFilter}
+          onChange={(e) => setLocationFilter(e.target.value)}
+        />
+        <Select value={specialtyFilter} onValueChange={setSpecialtyFilter}>
           <SelectTrigger>
-            <SelectValue placeholder="All subjects" />
+            <SelectValue placeholder="All specialties" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="">All subjects</SelectItem>
+            <SelectItem value="">All specialties</SelectItem>
             <SelectItem value="Mathematics">Mathematics</SelectItem>
             <SelectItem value="Physics">Physics</SelectItem>
             <SelectItem value="Chemistry">Chemistry</SelectItem>
@@ -164,119 +164,96 @@ export default function AssignmentAuctions() {
             <SelectItem value="Literature">Literature</SelectItem>
             <SelectItem value="History">History</SelectItem>
             <SelectItem value="Economics">Economics</SelectItem>
+            <SelectItem value="Business">Business</SelectItem>
+            <SelectItem value="Design">Design</SelectItem>
+            <SelectItem value="Marketing">Marketing</SelectItem>
           </SelectContent>
         </Select>
-        <Select value={difficultyFilter} onValueChange={setDifficultyFilter}>
-          <SelectTrigger>
-            <SelectValue placeholder="All difficulties" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="">All difficulties</SelectItem>
-            <SelectItem value="beginner">Beginner</SelectItem>
-            <SelectItem value="intermediate">Intermediate</SelectItem>
-            <SelectItem value="advanced">Advanced</SelectItem>
-          </SelectContent>
-        </Select>
-        <Button onClick={fetchAuctions}>Refresh</Button>
+        <Button onClick={fetchProfiles}>Refresh</Button>
       </div>
 
-      {/* Auction Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredAuctions.map((auction) => (
-          <Card key={auction.id} className="flex flex-col">
-            <CardHeader>
-              <div className="flex items-start justify-between">
-                <CardTitle className="text-lg">{auction.title}</CardTitle>
-                <Badge className={getDifficultyColor(auction.difficulty_level)}>
-                  {auction.difficulty_level}
-                </Badge>
-              </div>
-              <CardDescription>
-                <div className="flex items-center gap-1">
-                  <GraduationCap className="h-4 w-4" />
-                  {auction.subject}
+      {/* Timeline Feed */}
+      <div className="space-y-4">
+        {filteredProfiles.map((profile) => {
+          const isHelper = profile.pricing_type && profile.pricing_amount !== undefined;
+          return (
+            <Card 
+              key={profile.id} 
+              className={`border-l-4 ${isHelper ? 'border-l-green-500 bg-green-50' : 'border-l-orange-500 bg-orange-50'}`}
+            >
+              <CardHeader className="pb-3">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className={`p-2 rounded-full ${isHelper ? 'bg-green-100' : 'bg-orange-100'}`}>
+                      {isHelper ? (
+                        <HandHeart className={`h-5 w-5 ${isHelper ? 'text-green-600' : 'text-orange-600'}`} />
+                      ) : (
+                        <Users className={`h-5 w-5 ${isHelper ? 'text-green-600' : 'text-orange-600'}`} />
+                      )}
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg">{profile.full_name}</CardTitle>
+                      <p className="text-sm text-muted-foreground">{profile.email}</p>
+                    </div>
+                  </div>
+                  <Badge variant={isHelper ? "default" : "secondary"} className="text-xs">
+                    {isHelper ? "Helper" : "Requester"}
+                  </Badge>
                 </div>
-              </CardDescription>
-            </CardHeader>
-            
-            <CardContent className="flex-1 space-y-4">
-              <p className="text-sm text-muted-foreground line-clamp-3">
-                {auction.description}
-              </p>
+              </CardHeader>
               
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 text-sm">
-                  <DollarSign className="h-4 w-4" />
-                  <span>
-                    ${auction.budget_min.toLocaleString()} - ${auction.budget_max.toLocaleString()}
-                  </span>
-                </div>
-                
-                <div className="flex items-center gap-2 text-sm">
-                  <Clock className="h-4 w-4" />
-                  <span>
-                    Expires {formatDistanceToNow(new Date(auction.expires_at), { addSuffix: true })}
-                  </span>
-                </div>
-                
-                {auction.profiles && (
-                  <div className="flex items-center gap-2 text-sm">
-                    <User className="h-4 w-4" />
-                    <span>{auction.profiles.full_name}</span>
-                    <span className="text-muted-foreground">
-                      • {auction.profiles.university}
+              <CardContent className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                  <div className="flex items-center gap-2">
+                    <MapPin className="h-4 w-4 text-muted-foreground" />
+                    <span>{getCity(profile.location_address)}</span>
+                  </div>
+                  
+                  <div className="flex items-center gap-2">
+                    <User className="h-4 w-4 text-muted-foreground" />
+                    <span>{profile.major}</span>
+                  </div>
+                  
+                  <div className="flex items-center gap-2 font-medium">
+                    <span className={isHelper ? 'text-green-600' : 'text-orange-600'}>
+                      {formatPricing(profile.pricing_type, profile.pricing_amount)}
                     </span>
                   </div>
+                </div>
+                
+                {profile.bio && (
+                  <p className="text-sm text-muted-foreground line-clamp-2">
+                    {profile.bio}
+                  </p>
                 )}
                 
-                {auction.preferred_city && (
-                  <div className="flex items-center gap-2 text-sm">
-                    <MapPin className="h-4 w-4" />
-                    <span>{auction.preferred_city}</span>
-                  </div>
-                )}
-              </div>
-              
-              {/* Preferences */}
-              {(auction.preferred_major || auction.preferred_age_min || auction.preferred_university) && (
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-muted-foreground">Preferences:</p>
-                  <div className="flex flex-wrap gap-1">
-                    {auction.preferred_major && (
-                      <Badge variant="outline" className="text-xs">
-                        {auction.preferred_major}
-                      </Badge>
+                <div className="flex justify-end">
+                  <Button 
+                    size="sm"
+                    variant={isHelper ? "default" : "outline"}
+                    onClick={() => handleContact(profile.id, isHelper)}
+                    disabled={profile.user_id === user?.id}
+                    className={isHelper ? 'bg-green-600 hover:bg-green-700' : 'border-orange-500 text-orange-600 hover:bg-orange-50'}
+                  >
+                    {profile.user_id === user?.id ? (
+                      "Your Profile"
+                    ) : isHelper ? (
+                      "I need your help"
+                    ) : (
+                      "I will help"
                     )}
-                    {auction.preferred_age_min && (
-                      <Badge variant="outline" className="text-xs">
-                        Age {auction.preferred_age_min}-{auction.preferred_age_max || "∞"}
-                      </Badge>
-                    )}
-                    {auction.preferred_university && (
-                      <Badge variant="outline" className="text-xs">
-                        {auction.preferred_university}
-                      </Badge>
-                    )}
-                  </div>
+                  </Button>
                 </div>
-              )}
-              
-              <Button 
-                className="w-full" 
-                onClick={() => handlePlaceBid(auction.id)}
-                disabled={auction.requester_id === user?.id}
-              >
-                {auction.requester_id === user?.id ? "Your Auction" : "Place Bid"}
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
       
-      {filteredAuctions.length === 0 && (
+      {filteredProfiles.length === 0 && (
         <div className="text-center py-12">
           <p className="text-muted-foreground">
-            No assignment auctions found matching your criteria.
+            No helpers or requesters found matching your criteria.
           </p>
         </div>
       )}
