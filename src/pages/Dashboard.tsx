@@ -49,9 +49,10 @@ const Dashboard = () => {
                 {getInitials(user?.user_metadata?.full_name)}
               </AvatarFallback>
             </Avatar>
-            <div className="hidden md:block">
+            <div className="hidden md:block cursor-pointer hover:bg-muted/50 p-2 rounded-md transition-colors" onClick={() => navigate("/profile")}>
               <p className="font-medium">{user?.user_metadata?.full_name || "User"}</p>
               <p className="text-sm text-muted-foreground">{user?.email}</p>
+              <p className="text-xs text-orange-600">Complete Your Profile</p>
             </div>
             <Button variant="outline" size="sm" onClick={handleSignOut}>
               <LogOut className="h-4 w-4 mr-2" />
@@ -184,23 +185,6 @@ const Dashboard = () => {
         </div>
 
 
-        {/* Profile Completion Prompt */}
-        <Card className="border-orange-200 bg-orange-50">
-          <CardHeader>
-            <CardTitle className="text-orange-800">Complete Your Profile</CardTitle>
-            <CardDescription className="text-orange-700">
-              Set up your profile to start helping others or finding help for your tasks
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between">
-              <div className="text-sm text-orange-700">
-                Add your skills, bio, pricing information, and payment details to get started
-              </div>
-              <Button onClick={() => navigate("/profile")}>Complete Profile</Button>
-            </div>
-          </CardContent>
-        </Card>
       </div>
     </div>
   );
