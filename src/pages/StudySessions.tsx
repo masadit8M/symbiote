@@ -5,22 +5,23 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
+import { SessionActions } from "@/components/SessionActions";
 
 interface StudySession {
   id: string;
   subject: string;
-  status: 'pending' | 'accepted' | 'completed' | 'cancelled';
+  status: string;
   scheduled_at: string | null;
   helper_id: string;
   requester_id: string;
-  price_type?: string;
-  price_amount?: number;
-  proposed_by?: string;
+  price_type: string;
+  price_amount: number | null;
+  proposed_by: string | null;
   negotiation_log?: any;
-  meeting_type?: 'in_person' | 'virtual' | 'both';
-  description?: string;
-  duration_minutes?: number;
-  location_address?: string;
+  meeting_type: string;
+  description: string | null;
+  duration_minutes: number | null;
+  location_address: string | null;
 }
 
 const StudySessions = () => {
@@ -167,6 +168,7 @@ const StudySessions = () => {
                     <div><span className="font-medium">Location:</span> {session.location_address}</div>
                   )}
                 </div>
+                
                 {(() => {
                   try {
                     const negotiationLog = typeof session.negotiation_log === 'string' 
@@ -187,10 +189,18 @@ const StudySessions = () => {
                     return null;
                   }
                 })()}
+
+                <div className="mt-4 border-t pt-4">
+                  <SessionActions
+                    session={session}
+                    currentUserId={user?.id || ''}
+                    onUpdate={fetchSessions}
+                  />
+                </div>
+
+                {/* Legacy counter offer form for helpers */}
                 {session.status === "pending" && session.helper_id === user?.id && (
-                  <div className="mt-2 flex gap-2 items-center">
-                    <Button onClick={() => handleApprove(session.id)}>Accept</Button>
-                    <Button variant="outline" onClick={() => handleReject(session.id)}>Decline</Button>
+                  <div className="mt-2 border-t pt-2">
                     <form onSubmit={e => handleCounterOffer(e, session)} className="flex items-center gap-2">
                       <Input
                         type="number"

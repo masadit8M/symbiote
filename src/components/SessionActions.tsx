@@ -1,0 +1,252 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { CheckCircle, XCircle, Loader2, Clock } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import { PaymentButton } from "./PaymentButton";
+
+interface StudySession {
+  id: string;
+  subject: string;
+  status: string;
+  scheduled_at: string | null;
+  helper_id: string;
+  requester_id: string;
+  price_type: string;
+  price_amount: number | null;
+  proposed_by: string | null;
+  description: string | null;
+  duration_minutes: number | null;
+  location_address: string | null;
+  meeting_type: string;
+}
+
+interface SessionActionsProps {
+  session: StudySession;
+  currentUserId: string;
+  onUpdate: () => void;
+}
+
+export const SessionActions = ({ session, currentUserId, onUpdate }: SessionActionsProps) => {
+  const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
+
+  const handleApprove = async () => {
+    try {
+      setIsLoading(true);
+      const { error } = await supabase
+        .from('study_sessions')
+        .update({ status: 'accepted' })
+        .eq('id', session.id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Session Accepted",
+        description: "You have accepted this study session.",
+      });
+      onUpdate();
+    } catch (error) {
+      console.error('Error approving session:', error);
+      toast({
+        title: "Error",
+        description: "Failed to accept session. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleReject = async () => {
+    try {
+      setIsLoading(true);
+      const { error } = await supabase
+        .from('study_sessions')
+        .update({ status: 'cancelled' })
+        .eq('id', session.id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Session Cancelled",
+        description: "You have cancelled this study session.",
+      });
+      onUpdate();
+    } catch (error) {
+      console.error('Error rejecting session:', error);
+      toast({
+        title: "Error",
+        description: "Failed to cancel session. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleComplete = async () => {
+    try {
+      setIsLoading(true);
+      const { error } = await supabase.functions.invoke('complete-session', {
+        body: { sessionId: session.id }
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Session Completed",
+        description: "Session marked as completed and funds have been released.",
+      });
+      onUpdate();
+    } catch (error) {
+      console.error('Error completing session:', error);
+      toast({
+        title: "Error",
+        description: "Failed to complete session. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleRefund = async () => {
+    try {
+      setIsLoading(true);
+      const { error } = await supabase.functions.invoke('refund-payment', {
+        body: { 
+          sessionId: session.id,
+          reason: 'Session cancelled by user'
+        }
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Refund Processed",
+        description: "Your refund has been processed successfully.",
+      });
+      onUpdate();
+    } catch (error) {
+      console.error('Error processing refund:', error);
+      toast({
+        title: "Error",
+        description: "Failed to process refund. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const getStatusBadge = () => {
+    const statusColors = {
+      pending: "default",
+      accepted: "secondary",
+      completed: "default",
+      cancelled: "destructive",
+    } as const;
+
+    return (
+      <Badge variant={statusColors[session.status as keyof typeof statusColors] || "default"}>
+        {session.status}
+      </Badge>
+    );
+  };
+
+  const isRequester = session.requester_id === currentUserId;
+  const isHelper = session.helper_id === currentUserId;
+  const hasPaidAmount = session.price_type === 'paid' && session.price_amount && session.price_amount > 0;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <span className="text-sm text-muted-foreground">Status:</span>
+        {getStatusBadge()}
+      </div>
+
+      {/* Payment Section - Only show for paid sessions */}
+      {hasPaidAmount && isRequester && session.status === 'pending' && (
+        <div className="border rounded-lg p-3 bg-card">
+          <div className="flex items-center gap-2 mb-2">
+            <Clock className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm font-medium">Payment Required</span>
+          </div>
+          <PaymentButton
+            sessionId={session.id}
+            amount={session.price_amount}
+            className="w-full"
+          />
+        </div>
+      )}
+
+      {/* Action Buttons */}
+      <div className="flex gap-2">
+        {session.status === 'pending' && isHelper && (
+          <>
+            <Button
+              onClick={handleApprove}
+              disabled={isLoading}
+              size="sm"
+              variant="default"
+            >
+              {isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <CheckCircle className="h-4 w-4 mr-2" />
+              )}
+              Accept
+            </Button>
+            <Button
+              onClick={handleReject}
+              disabled={isLoading}
+              size="sm"
+              variant="outline"
+            >
+              {isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <XCircle className="h-4 w-4 mr-2" />
+              )}
+              Decline
+            </Button>
+          </>
+        )}
+
+        {session.status === 'accepted' && (
+          <Button
+            onClick={handleComplete}
+            disabled={isLoading}
+            size="sm"
+            variant="default"
+          >
+            {isLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin mr-2" />
+            ) : (
+              <CheckCircle className="h-4 w-4 mr-2" />
+            )}
+            Mark Complete
+          </Button>
+        )}
+
+        {session.status === 'accepted' && hasPaidAmount && (
+          <Button
+            onClick={handleRefund}
+            disabled={isLoading}
+            size="sm"
+            variant="destructive"
+          >
+            {isLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin mr-2" />
+            ) : (
+              <XCircle className="h-4 w-4 mr-2" />
+            )}
+            Cancel & Refund
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+};
