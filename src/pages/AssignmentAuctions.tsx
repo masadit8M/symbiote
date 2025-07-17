@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MapPin, User, HandHeart, Users } from "lucide-react";
+import { MapPin, User, HandHeart, Users, ArrowLeft } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 
@@ -214,6 +214,16 @@ export default function AssignmentAuctions() {
 
   return (
     <div className="container mx-auto p-6 space-y-6">
+      {/* Back to Dashboard */}
+      <Button 
+        variant="ghost" 
+        onClick={() => navigate("/dashboard")}
+        className="flex items-center gap-2 p-0 h-auto text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to Dashboard
+      </Button>
+
       <div className="text-center space-y-2">
         <h1 className="text-3xl font-bold">Helper & Requester Network</h1>
         <p className="text-muted-foreground">
