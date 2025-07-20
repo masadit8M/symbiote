@@ -28,14 +28,23 @@ const CreateSession = () => {
   
   const [loading, setLoading] = useState(false);
   const [helperProfile, setHelperProfile] = useState<Profile | null>(null);
-  const [sessionData, setSessionData] = useState({
+  const [sessionData, setSessionData] = useState<{
+    subject: string;
+    description: string;
+    meeting_type: 'in_person' | 'virtual' | 'both' | '';
+    duration_minutes: number;
+    location_address: string;
+    virtual_meeting_url: string;
+    price_type: 'free' | 'fixed' | 'custom';
+    price_amount: number;
+  }>({
     subject: "",
     description: "",
-    meeting_type: "" as 'in_person' | 'virtual' | 'both' | "",
+    meeting_type: "",
     duration_minutes: 60,
     location_address: "",
     virtual_meeting_url: "",
-    price_type: "free" as 'free' | 'fixed' | 'custom',
+    price_type: "free",
     price_amount: 0,
   });
 
@@ -190,7 +199,7 @@ const CreateSession = () => {
                 <Label htmlFor="meeting_type">Meeting Type *</Label>
                 <Select 
                   value={sessionData.meeting_type} 
-                  onValueChange={(value: any) => 
+                  onValueChange={(value: "" | "in_person" | "virtual" | "both") => 
                     setSessionData(prev => ({ ...prev, meeting_type: value }))
                   }
                 >
@@ -254,7 +263,7 @@ const CreateSession = () => {
                 <Label htmlFor="price_type">Pricing *</Label>
                 <Select
                   value={sessionData.price_type}
-                  onValueChange={(value: any) => setSessionData(prev => ({ ...prev, price_type: value, price_amount: value === 'free' ? 0 : prev.price_amount }))}
+                  onValueChange={(value: 'free' | 'fixed' | 'custom') => setSessionData(prev => ({ ...prev, price_type: value, price_amount: value === 'free' ? 0 : prev.price_amount }))}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Select pricing option" />

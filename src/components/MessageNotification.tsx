@@ -49,7 +49,9 @@ const MessageNotification = () => {
     console.log('Updated messages:', updated, 'Error:', updateError);
 
     setForceHideBadge(true); // Hide badge immediately
-    refreshCount && refreshCount();
+    if (refreshCount) {
+      refreshCount();
+    }
     toast({
       title: "Success",
       description: "All messages marked as read",

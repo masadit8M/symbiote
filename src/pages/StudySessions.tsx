@@ -17,7 +17,7 @@ interface StudySession {
   price_type: string;
   price_amount: number | null;
   proposed_by: string | null;
-  negotiation_log?: any;
+  negotiation_log?: unknown;
   meeting_type: string;
   description: string | null;
   duration_minutes: number | null;
@@ -65,7 +65,7 @@ const StudySessions = () => {
   const handleCounterOffer = async (e: React.FormEvent, session: StudySession) => {
     e.preventDefault();
     const form = e.target as HTMLFormElement;
-    const price = parseInt((form.counter_price as any).value);
+    const price = parseInt((form.counter_price as HTMLInputElement).value);
     if (!price || price < 1000) return;
     
     // Parse existing negotiation log
@@ -179,7 +179,7 @@ const StudySessions = () => {
                       <div className="mt-2 text-xs text-muted-foreground">
                         Negotiation History:
                         <ul>
-                          {negotiationLog.map((log: any, idx: number) => (
+                          {negotiationLog.map((log: { by: string; price_type: string; price_amount: number; time: string }, idx: number) => (
                             <li key={idx}>{log.by === user?.id ? 'You' : 'Partner'} proposed {log.price_type === 'free' ? 'Free' : `${log.price_amount?.toLocaleString()} Rupiah/hour`} ({new Date(log.time).toLocaleString()})</li>
                           ))}
                         </ul>

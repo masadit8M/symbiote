@@ -4,6 +4,21 @@ import { CreditCard, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
+interface MidtransSnap {
+  pay: (token: string, options: {
+    onSuccess: (result: unknown) => void;
+    onPending: (result: unknown) => void;
+    onError: (result: unknown) => void;
+    onClose: () => void;
+  }) => void;
+}
+
+declare global {
+  interface Window {
+    snap?: MidtransSnap;
+  }
+}
+
 interface PaymentButtonProps {
   sessionId: string;
   amount: number;
@@ -30,7 +45,7 @@ export const PaymentButton = ({ sessionId, amount, disabled, className }: Paymen
         window.open(data.redirect_url, '_blank');
       } else if (data.token) {
         // Load Midtrans Snap script if not already loaded
-        if (!(window as any).snap) {
+        if (!window.snap) {
           await new Promise((resolve, reject) => {
             const script = document.createElement('script');
             script.src = 'https://app.midtrans.com/snap/snap.js';
@@ -42,22 +57,22 @@ export const PaymentButton = ({ sessionId, amount, disabled, className }: Paymen
         }
 
         // Open Snap payment popup
-        (window as any).snap.pay(data.token, {
-          onSuccess: (result: any) => {
+        window.snap?.pay(data.token, {
+          onSuccess: (result: unknown) => {
             console.log('Payment success:', result);
             toast({
               title: "Payment Successful",
               description: "Your payment has been processed successfully.",
             });
           },
-          onPending: (result: any) => {
+          onPending: (result: unknown) => {
             console.log('Payment pending:', result);
             toast({
               title: "Payment Pending",
               description: "Your payment is being processed.",
             });
           },
-          onError: (result: any) => {
+          onError: (result: unknown) => {
             console.log('Payment error:', result);
             toast({
               title: "Payment Failed",

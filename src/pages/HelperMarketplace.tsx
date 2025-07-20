@@ -137,13 +137,31 @@ const HelperMarketplace = () => {
               <Badge variant="outline" className="text-xs text-green-600">Free</Badge>
             )}
             {profile.pricing_type === 'hourly' && profile.pricing_amount && (
-              <Badge variant="outline" className="text-xs">${profile.pricing_amount}/hour</Badge>
+              <Badge variant="outline" className="text-xs">Rp {profile.pricing_amount.toLocaleString('id-ID')}/hour</Badge>
             )}
             {profile.pricing_type === 'daily' && profile.pricing_amount && (
-              <Badge variant="outline" className="text-xs">${profile.pricing_amount}/day</Badge>
+              <Badge variant="outline" className="text-xs">Rp {profile.pricing_amount.toLocaleString('id-ID')}/day</Badge>
+            )}
+            {profile.pricing_type === 'weekly' && profile.pricing_amount && (
+              <Badge variant="outline" className="text-xs">Rp {profile.pricing_amount.toLocaleString('id-ID')}/week</Badge>
             )}
             {profile.pricing_type === 'monthly' && profile.pricing_amount && (
-              <Badge variant="outline" className="text-xs">${profile.pricing_amount}/month</Badge>
+              <Badge variant="outline" className="text-xs">Rp {profile.pricing_amount.toLocaleString('id-ID')}/month</Badge>
+            )}
+            {profile.pricing_type === 'per_event' && profile.pricing_amount && (
+              <Badge variant="outline" className="text-xs">Rp {profile.pricing_amount.toLocaleString('id-ID')}/event</Badge>
+            )}
+            {profile.pricing_type === 'per_session' && profile.pricing_amount && (
+              <Badge variant="outline" className="text-xs">Rp {profile.pricing_amount.toLocaleString('id-ID')}/session</Badge>
+            )}
+            {profile.pricing_type === 'per_activity' && profile.pricing_amount && (
+              <Badge variant="outline" className="text-xs">Rp {profile.pricing_amount.toLocaleString('id-ID')}/activity</Badge>
+            )}
+            {profile.pricing_type === 'voluntary' && (
+              <Badge variant="outline" className="text-xs text-purple-600">Voluntary Contributions</Badge>
+            )}
+            {profile.pricing_type === 'fixed' && profile.pricing_amount && (
+              <Badge variant="outline" className="text-xs">Rp {profile.pricing_amount.toLocaleString('id-ID')} (Fixed)</Badge>
             )}
             {!profile.pricing_type && (
               <Badge variant="outline" className="text-xs text-muted-foreground">Not specified</Badge>

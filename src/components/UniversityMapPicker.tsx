@@ -215,7 +215,7 @@ const UniversityMapPicker: React.FC<UniversityMapPickerProps> = ({
       searchUniversities('university Indonesia', placesServiceInstance, mapInstance);
 
       // Global function for info window button clicks
-      (window as any).selectUniversity = (name: string) => {
+      window.selectUniversity = (name: string) => {
         handleUniversitySelect(name);
       };
 

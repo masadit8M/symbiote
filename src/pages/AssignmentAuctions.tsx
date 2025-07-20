@@ -6,9 +6,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MapPin, User, HandHeart, Users, ArrowLeft } from "lucide-react";
+import { MapPin, User, HandHeart, Users, ArrowLeft, Plus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
+import TimelineFeed from "@/components/TimelineFeed";
 
 interface Profile {
   id: string;
@@ -89,7 +90,7 @@ export default function AssignmentAuctions() {
       major: "Mathematics",
       location_address: "Jakarta, Indonesia",
       pricing_type: "hourly",
-      pricing_amount: 25,
+      pricing_amount: 25000,
       role: "helper"
     },
     {
@@ -100,8 +101,8 @@ export default function AssignmentAuctions() {
       bio: "Need help with organic chemistry lab reports and molecular structures. Looking for a patient tutor.",
       major: "Chemistry",
       location_address: "Bandung, Indonesia", 
-      pricing_type: "hourly",
-      pricing_amount: 15,
+      pricing_type: "per_session",
+      pricing_amount: 150000,
       role: "requester"
     },
     {
@@ -112,8 +113,8 @@ export default function AssignmentAuctions() {
       bio: "Full-stack developer available to help with JavaScript, React, Node.js, and database design projects.",
       major: "Computer Science",
       location_address: "Surabaya, Indonesia",
-      pricing_type: "daily", 
-      pricing_amount: 150,
+      pricing_type: "per_event", 
+      pricing_amount: 500000,
       role: "helper"
     },
     {
@@ -124,8 +125,8 @@ export default function AssignmentAuctions() {
       bio: "Struggling with physics mechanics and thermodynamics. Looking for clear explanations and practice problems.",
       major: "Physics", 
       location_address: "Yogyakarta, Indonesia",
-      pricing_type: "hourly",
-      pricing_amount: 20,
+      pricing_type: "voluntary",
+      pricing_amount: 0,
       role: "requester"
     },
     {
@@ -136,8 +137,8 @@ export default function AssignmentAuctions() {
       bio: "Professional graphic designer offering help with Adobe Creative Suite, UI/UX design, and design principles.",
       major: "Design",
       location_address: "Jakarta, Indonesia", 
-      pricing_type: "monthly",
-      pricing_amount: 400,
+      pricing_type: "weekly",
+      pricing_amount: 200000,
       role: "helper"
     },
     {
@@ -148,8 +149,8 @@ export default function AssignmentAuctions() {
       bio: "Need assistance with business plan development and market research for my startup idea.",
       major: "Business",
       location_address: "Medan, Indonesia",
-      pricing_type: "hourly", 
-      pricing_amount: 18,
+      pricing_type: "fixed", 
+      pricing_amount: 300000,
       role: "requester"
     }
   ];
@@ -219,8 +220,22 @@ export default function AssignmentAuctions() {
 
   const formatPricing = (pricingType?: string, pricingAmount?: number) => {
     if (pricingType === "free") return "Free";
+    if (pricingType === "voluntary") return "Voluntary Contributions";
     if (!pricingAmount) return "Contact for pricing";
-    return `$${pricingAmount}/${pricingType}`;
+    
+    const pricingTypeSuffix: Record<string, string> = {
+      hourly: '/jam',
+      daily: '/hari',
+      weekly: '/minggu',
+      monthly: '/bulan',
+      per_event: '/event',
+      per_session: '/sesi',
+      per_activity: '/aktivitas',
+      fixed: '',
+    };
+    
+    const suffix = pricingTypeSuffix[pricingType || ''] || '';
+    return `Rp ${pricingAmount.toLocaleString('id-ID')}${suffix}`;
   };
 
   const getCity = (address?: string) => {
@@ -262,131 +277,32 @@ export default function AssignmentAuctions() {
       </Button>
 
       <div className="text-center space-y-2">
-        <h1 className="text-3xl font-bold">Helper & Requester Network</h1>
+        <h1 className="text-3xl font-bold">Assignment Auctions Timeline</h1>
         <p className="text-muted-foreground">
-          Connect with helpers who can assist you or offer your services to those in need
+                      Real-time feed of assignments, requester posts, and available helpers
         </p>
       </div>
 
-      {/* Filters */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Input
-          placeholder="Search people..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
-        <Input
-          placeholder="Filter by city..."
-          value={locationFilter}
-          onChange={(e) => setLocationFilter(e.target.value)}
-        />
-        <Select value={specialtyFilter || undefined} onValueChange={(value) => setSpecialtyFilter(value || "")}>
-          <SelectTrigger>
-            <SelectValue placeholder="All specialties" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All specialties</SelectItem>
-            <SelectItem value="Mathematics">Mathematics</SelectItem>
-            <SelectItem value="Physics">Physics</SelectItem>
-            <SelectItem value="Chemistry">Chemistry</SelectItem>
-            <SelectItem value="Computer Science">Computer Science</SelectItem>
-            <SelectItem value="Engineering">Engineering</SelectItem>
-            <SelectItem value="Literature">Literature</SelectItem>
-            <SelectItem value="History">History</SelectItem>
-            <SelectItem value="Economics">Economics</SelectItem>
-            <SelectItem value="Business">Business</SelectItem>
-            <SelectItem value="Design">Design</SelectItem>
-            <SelectItem value="Marketing">Marketing</SelectItem>
-          </SelectContent>
-        </Select>
-        <Button onClick={fetchProfiles}>Refresh</Button>
+      {/* Action Buttons */}
+      <div className="flex justify-center space-x-4">
+        <Button 
+          onClick={() => navigate("/create-session")}
+          className="bg-green-600 hover:bg-green-700"
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          Post Assignment
+        </Button>
+        <Button 
+          variant="outline"
+          onClick={() => navigate("/marketplace")}
+        >
+          <HandHeart className="h-4 w-4 mr-2" />
+          Offer Help
+        </Button>
       </div>
 
       {/* Timeline Feed */}
-      <div className="space-y-4">
-        {filteredProfiles.map((profile) => {
-          const isHelper = profile.role === 'helper';
-          return (
-            <Card 
-              key={profile.id} 
-              className={`border-l-4 ${isHelper ? 'border-l-green-500 bg-green-50' : 'border-l-orange-500 bg-orange-50'}`}
-            >
-              <CardHeader className="pb-3">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className={`p-2 rounded-full ${isHelper ? 'bg-green-100' : 'bg-orange-100'}`}>
-                      {isHelper ? (
-                        <HandHeart className={`h-5 w-5 ${isHelper ? 'text-green-600' : 'text-orange-600'}`} />
-                      ) : (
-                        <Users className={`h-5 w-5 ${isHelper ? 'text-green-600' : 'text-orange-600'}`} />
-                      )}
-                    </div>
-                    <div>
-                      <CardTitle className="text-lg">{profile.full_name}</CardTitle>
-                      <p className="text-sm text-muted-foreground">{profile.email}</p>
-                    </div>
-                  </div>
-                  <Badge variant={isHelper ? "default" : "secondary"} className="text-xs">
-                    {isHelper ? "Helper" : "Requester"}
-                  </Badge>
-                </div>
-              </CardHeader>
-              
-              <CardContent className="space-y-3">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-                  <div className="flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-muted-foreground" />
-                    <span>{getCity(profile.location_address)}</span>
-                  </div>
-                  
-                  <div className="flex items-center gap-2">
-                    <User className="h-4 w-4 text-muted-foreground" />
-                    <span>{profile.major}</span>
-                  </div>
-                  
-                  <div className="flex items-center gap-2 font-medium">
-                    <span className={isHelper ? 'text-green-600' : 'text-orange-600'}>
-                      {formatPricing(profile.pricing_type, profile.pricing_amount)}
-                    </span>
-                  </div>
-                </div>
-                
-                {profile.bio && (
-                  <p className="text-sm text-muted-foreground line-clamp-2">
-                    {profile.bio}
-                  </p>
-                )}
-                
-                <div className="flex justify-end">
-                  <Button 
-                    size="sm"
-                    variant={isHelper ? "default" : "outline"}
-                    onClick={() => handleContact(profile)}
-                    disabled={profile.user_id === user?.id}
-                    className={isHelper ? 'bg-green-600 hover:bg-green-700' : 'border-orange-500 text-orange-600 hover:bg-orange-50'}
-                  >
-                    {profile.user_id === user?.id ? (
-                      "Your Profile"
-                    ) : isHelper ? (
-                      "I need your help"
-                    ) : (
-                      "I will help"
-                    )}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-      
-      {filteredProfiles.length === 0 && (
-        <div className="text-center py-12">
-          <p className="text-muted-foreground">
-            No helpers or requesters found matching your criteria.
-          </p>
-        </div>
-      )}
+      <TimelineFeed />
     </div>
   );
 }

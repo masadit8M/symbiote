@@ -43,7 +43,7 @@ serve(async (req) => {
     }
 
     let paymentStatus = transaction.payment_status;
-    const updateData: any = {
+    const updateData: Record<string, unknown> = {
       midtrans_transaction_id: transactionId,
       payment_method: paymentType,
     };

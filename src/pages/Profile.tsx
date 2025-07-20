@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { useProfile } from "@/hooks/useProfile";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import UniversityMapPicker from "@/components/UniversityMapPicker";
+import LocationSearch from "@/components/LocationSearch";
 
 interface ProfileData {
   full_name: string;
@@ -35,6 +37,7 @@ interface ProfileData {
 
 const Profile = () => {
   const { user } = useAuth();
+  const { refreshProfile } = useProfile();
   const navigate = useNavigate();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
@@ -96,8 +99,8 @@ const Profile = () => {
           payment_account_type: data.payment_account_type || null,
           payment_account_number: data.payment_account_number || null,
           payment_account_name: data.payment_account_name || null,
-          pricing_type: (data as any).pricing_type || null,
-          pricing_amount: (data as any).pricing_amount || null,
+          pricing_type: (data as { pricing_type?: string }).pricing_type || null,
+          pricing_amount: (data as { pricing_amount?: number }).pricing_amount || null,
         });
       }
     } catch (error) {
@@ -188,6 +191,51 @@ const Profile = () => {
       return;
     }
 
+    if (!profile.full_name) {
+      toast({
+        title: "Error",
+        description: "Name is required",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!profile.age) {
+      toast({
+        title: "Error",
+        description: "Age is required",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!profile.gender) {
+      toast({
+        title: "Error",
+        description: "Gender is required",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!profile.location_address) {
+      toast({
+        title: "Error",
+        description: "Location is required",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!profile.bio) {
+      toast({
+        title: "Error",
+        description: "Bio is required",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setLoading(true);
     try {
       const { error } = await supabase
@@ -205,6 +253,19 @@ const Profile = () => {
       toast({
         title: "Success",
         description: "Profile updated successfully!",
+      });
+      
+      // Refresh the global profile data
+      refreshProfile();
+      
+      console.log('Profile saved - refreshing global data');
+      console.log('Saved profile data:', {
+        user_id: user.id,
+        full_name: profile.full_name,
+        age: profile.age,
+        gender: profile.gender,
+        location_address: profile.location_address,
+        bio: profile.bio
       });
       
       navigate("/dashboard");
@@ -266,9 +327,9 @@ const Profile = () => {
       <div className="container mx-auto px-4 py-8 max-w-2xl">
         <Card>
           <CardHeader>
-            <CardTitle>Academic Information</CardTitle>
+            <CardTitle>Personal Information</CardTitle>
             <CardDescription>
-              Help other students find you by completing your academic profile
+              Tell others about yourself and your expertise
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -337,16 +398,20 @@ const Profile = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="full_name">Full Name</Label>
+                <Label htmlFor="full_name">Name/Nama *</Label>
                 <Input
                   id="full_name"
                   value={profile.full_name}
                   onChange={(e) => setProfile(prev => ({ ...prev, full_name: e.target.value }))}
                   placeholder="Enter your full name"
+                  className={!profile.full_name ? "border-red-500" : ""}
                 />
+                {!profile.full_name && (
+                  <p className="text-xs text-red-500 mt-1">Name is required</p>
+                )}
               </div>
               <div>
-                <Label htmlFor="age">Age</Label>
+                <Label htmlFor="age">Age/Usia *</Label>
                 <Input
                   id="age"
                   type="number"
@@ -356,122 +421,60 @@ const Profile = () => {
                     age: e.target.value ? parseInt(e.target.value) : null 
                   }))}
                   placeholder="Enter your age"
+                  className={!profile.age ? "border-red-500" : ""}
                 />
+                {!profile.age && (
+                  <p className="text-xs text-red-500 mt-1">Age is required</p>
+                )}
               </div>
             </div>
 
             <div>
-              <Label htmlFor="gender">Gender</Label>
-              <Select value={profile.gender || ""} onValueChange={(value: any) => 
+              <Label htmlFor="gender">Gender/Jenis Kelamin *</Label>
+              <Select value={profile.gender || ""} onValueChange={(value: 'male' | 'female' | 'non_binary' | 'prefer_not_to_say' | '') => 
                 setProfile(prev => ({ ...prev, gender: value || null }))
               }>
-                <SelectTrigger>
+                <SelectTrigger className={!profile.gender ? "border-red-500" : ""}>
                   <SelectValue placeholder="Select gender" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="male">Male</SelectItem>
-                  <SelectItem value="female">Female</SelectItem>
-                  <SelectItem value="non_binary">Non-binary</SelectItem>
-                  <SelectItem value="prefer_not_to_say">Prefer not to say</SelectItem>
+                  <SelectItem value="male">Male/Laki-laki</SelectItem>
+                  <SelectItem value="female">Female/Perempuan</SelectItem>
+                  <SelectItem value="non_binary">Non-binary/Non-biner</SelectItem>
+                  <SelectItem value="prefer_not_to_say">Prefer not to say/Saya tidak ingin mengatakan</SelectItem>
                 </SelectContent>
               </Select>
+              {!profile.gender && (
+                <p className="text-xs text-red-500 mt-1">Gender is required</p>
+              )}
             </div>
 
             <div>
-              <Label htmlFor="university">University</Label>
-              <div className="space-y-2">
-                {profile.university && profile.university.trim() !== "" ? (
-                  <div className="p-4 border rounded-md bg-muted/50">
-                    <p className="text-sm text-muted-foreground">Selected University:</p>
-                    <p className="font-medium text-primary">{profile.university}</p>
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="mt-2"
-                      onClick={() => setProfile(prev => ({ ...prev, university: "" }))}
-                    >
-                      Change Selection
-                    </Button>
-                  </div>
-                ) : (
-                  <UniversityMapPicker
-                    selectedUniversity={profile.university}
-                    onUniversitySelect={(university) => setProfile(prev => ({ ...prev, university }))}
-                  />
-                )}
-                <Input
-                  value={profile.university}
-                  onChange={(e) => setProfile(prev => ({ ...prev, university: e.target.value }))}
-                  placeholder="Or type university name manually"
-                  className="text-sm"
-                />
-              </div>
-            </div>
-
-            <div>
-              <Label htmlFor="major">Major</Label>
-              <Input
-                id="major"
-                value={profile.major}
-                onChange={(e) => setProfile(prev => ({ ...prev, major: e.target.value }))}
-                placeholder="Enter your major"
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="year_of_study">Year of Study</Label>
-              <Select value={profile.year_of_study?.toString() || ""} onValueChange={(value) => 
-                setProfile(prev => ({ ...prev, year_of_study: value ? parseInt(value) : null }))
-              }>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select year of study" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="1">1st Year</SelectItem>
-                  <SelectItem value="2">2nd Year</SelectItem>
-                  <SelectItem value="3">3rd Year</SelectItem>
-                  <SelectItem value="4">4th Year</SelectItem>
-                  <SelectItem value="5">5th Year</SelectItem>
-                  <SelectItem value="6">Graduate</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <Label htmlFor="location_address">Location</Label>
-              <Input
-                id="location_address"
+              <Label>Location/Lokasi *</Label>
+              <LocationSearch
                 value={profile.location_address}
-                onChange={(e) => setProfile(prev => ({ ...prev, location_address: e.target.value }))}
-                placeholder="Enter your city or address"
+                onChange={(value) => setProfile(prev => ({ ...prev, location_address: value }))}
+                placeholder="Search for your city or district..."
+                label=""
               />
+              {!profile.location_address && (
+                <p className="text-xs text-red-500 mt-1">Location is required</p>
+              )}
             </div>
 
             <div>
-              <Label htmlFor="preferred_meeting_type">Preferred Meeting Type</Label>
-              <Select value={profile.preferred_meeting_type || ""} onValueChange={(value: any) => 
-                setProfile(prev => ({ ...prev, preferred_meeting_type: value || null }))
-              }>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select meeting preference" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="in_person">In Person</SelectItem>
-                  <SelectItem value="virtual">Virtual</SelectItem>
-                  <SelectItem value="both">Both</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <Label htmlFor="bio">Bio</Label>
+              <Label htmlFor="bio">Bio *</Label>
               <Textarea
                 id="bio"
                 value={profile.bio}
                 onChange={(e) => setProfile(prev => ({ ...prev, bio: e.target.value }))}
                 placeholder="Tell others about yourself, your academic interests, and what you'd like to study..."
                 rows={4}
+                className={!profile.bio ? "border-red-500" : ""}
               />
+              {!profile.bio && (
+                <p className="text-xs text-red-500 mt-1">Bio is required</p>
+              )}
             </div>
 
             <div>
@@ -568,12 +571,18 @@ const Profile = () => {
                   <SelectItem value="free">Free</SelectItem>
                   <SelectItem value="hourly">Per Hour</SelectItem>
                   <SelectItem value="daily">Per Day</SelectItem>
+                  <SelectItem value="weekly">Per Week</SelectItem>
                   <SelectItem value="monthly">Per Month</SelectItem>
+                  <SelectItem value="per_event">Per Event</SelectItem>
+                  <SelectItem value="per_session">Per Session</SelectItem>
+                  <SelectItem value="per_activity">Per Activity</SelectItem>
+                  <SelectItem value="voluntary">Voluntary Contributions</SelectItem>
+                  <SelectItem value="fixed">Fixed Contribution</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
-            {profile.pricing_type && profile.pricing_type !== 'free' && (
+            {profile.pricing_type && profile.pricing_type !== 'free' && profile.pricing_type !== 'voluntary' && (
               <div>
                 <Label htmlFor="pricing_amount">Amount ($)</Label>
                 <Input

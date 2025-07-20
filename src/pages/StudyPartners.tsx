@@ -30,7 +30,7 @@ const StudyPartners = () => {
       .eq('status', 'accepted');
     if (!sessions) { setLoading(false); return; }
     // Get unique partner IDs (exclude self)
-    const partnerIds = Array.from(new Set(sessions.map((s: any) => s.requester_id === user.id ? s.helper_id : s.requester_id)))
+    const partnerIds = Array.from(new Set(sessions.map((s: { requester_id: string; helper_id: string }) => s.requester_id === user.id ? s.helper_id : s.requester_id)))
       .filter((id) => id !== user.id);
     if (partnerIds.length === 0) { setPartners([]); setLoading(false); return; }
     // Fetch partner profiles

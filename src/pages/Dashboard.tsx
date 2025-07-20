@@ -1,48 +1,40 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { useProfile } from "@/hooks/useProfile";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogOut, MessageSquare, Calendar, Gavel, HandHeart, Users } from "lucide-react";
+import { LogOut, MessageSquare, Calendar, Gavel, HandHeart, Users, BookOpen } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import MessageNotification from "@/components/MessageNotification";
 import { usePendingSessionRequests } from "@/hooks/usePendingSessionRequests";
 import { supabase } from "@/integrations/supabase/client";
+import TimelineFeed from "@/components/TimelineFeed";
+import BookmarkList from "@/components/BookmarkList";
+import HelperRequesterSetup from "@/components/HelperRequesterSetup";
+import AssignmentMentoring from "@/components/AssignmentMentoring";
+import GroupActivities from "@/components/GroupActivities";
 
 const Dashboard = () => {
   const { user, signOut } = useAuth();
+  const { profile, refreshProfile } = useProfile();
   const navigate = useNavigate();
   const pendingSessionCount = usePendingSessionRequests();
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [showSetup, setShowSetup] = useState(false);
+  const [activeFeature, setActiveFeature] = useState<'timeline' | 'assignments' | 'activities'>('timeline');
 
   useEffect(() => {
+    // Refresh profile data when component mounts or user changes
     if (user) {
-      fetchUserAvatar();
+      refreshProfile();
     }
-  }, [user]);
+  }, [user, refreshProfile]);
 
-  const fetchUserAvatar = async () => {
-    if (!user) return;
-    
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('avatar_url')
-        .eq('user_id', user.id)
-        .single();
-
-      if (error && error.code !== 'PGRST116') {
-        console.error('Error fetching avatar:', error);
-        return;
-      }
-
-      if (data?.avatar_url) {
-        setAvatarUrl(data.avatar_url);
-      }
-    } catch (error) {
-      console.error('Error fetching user avatar:', error);
-    }
-  };
+  // Debug logging to see what profile data we have
+  useEffect(() => {
+    console.log('Dashboard - Profile data:', profile);
+    console.log('Dashboard - User auth data:', user?.user_metadata);
+  }, [profile, user]);
 
   const handleSignOut = async () => {
     await signOut();
@@ -73,23 +65,26 @@ const Dashboard = () => {
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center space-x-4">
             <h1 className="text-2xl font-bold text-primary">Symbiote</h1>
-            <span className="text-muted-foreground">Study Together, Succeed Together</span>
           </div>
           <div className="flex items-center space-x-4">
             <Avatar>
-              <AvatarImage src={avatarUrl || undefined} alt="Profile picture" />
+              <AvatarImage src={profile?.avatar_url || undefined} alt="Profile picture" />
               <AvatarFallback className="bg-primary text-primary-foreground">
-                {getInitials(user?.user_metadata?.full_name)}
+                {getInitials(profile?.full_name || user?.user_metadata?.full_name)}
               </AvatarFallback>
             </Avatar>
             <div className="hidden md:block cursor-pointer hover:bg-muted/50 p-2 rounded-md transition-colors" onClick={() => navigate("/profile")}>
-              <p className="font-medium">{user?.user_metadata?.full_name || "User"}</p>
+              <p className="font-medium">{profile?.full_name || user?.user_metadata?.full_name || "User"}</p>
               <p className="text-sm text-muted-foreground">{user?.email}</p>
-              <p className="text-xs text-orange-600">Complete Your Profile</p>
+              <p className="text-xs text-orange-600">Lengkapi Profil Anda</p>
+            </div>
+            <div className="relative cursor-pointer hover:bg-muted/50 p-2 rounded-md transition-colors" onClick={() => navigate("/messages")}>
+              <MessageSquare className="h-5 w-5 text-primary" />
+              <MessageNotification />
             </div>
             <Button variant="outline" size="sm" onClick={handleSignOut}>
               <LogOut className="h-4 w-4 mr-2" />
-              Sign Out
+              Keluar
             </Button>
           </div>
         </div>
@@ -97,126 +92,112 @@ const Dashboard = () => {
 
       <div className="container mx-auto px-4 py-8">
         {/* Welcome Section */}
-        <div className="mb-8">
+        <div className="mb-8 text-center">
           <h2 className="text-3xl font-bold mb-2">
-            Welcome back, {user?.user_metadata?.full_name?.split(" ")[0] || "there"}!
+            Selamat datang kembali, {(profile?.full_name || user?.user_metadata?.full_name)?.split(" ")[0] || "kamu"}!
           </h2>
           <p className="text-muted-foreground">
-            Ready to offer help or find someone who can assist you?
+            Siap untuk menawarkan bantuan atau mencari seseorang yang dapat membantu Anda?
           </p>
+          <Button 
+            onClick={() => setShowSetup(true)} 
+            className="mt-4"
+            variant="outline"
+          >
+            Input Helper/Requester
+          </Button>
+          <Button 
+            onClick={refreshProfile} 
+            className="mt-2 ml-2"
+            variant="ghost"
+            size="sm"
+          >
+            Refresh Profile Data
+          </Button>
         </div>
 
-        {/* Top Navigation Bar */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={goToSessions}>
-            <CardContent className="p-6 flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Active Sessions</p>
-                <p className="text-2xl font-bold">0</p>
-              </div>
-              <div className="relative">
-                <Calendar className="h-8 w-8 text-primary" />
-                {pendingSessionCount > 0 && (
-                  <span
-                    style={{
-                      position: "absolute",
-                      top: -8,
-                      right: -8,
-                      background: "red",
-                      color: "white",
-                      borderRadius: "50%",
-                      padding: "2px 6px",
-                      fontSize: "12px",
-                      fontWeight: "bold",
-                      minWidth: "20px",
-                      textAlign: "center",
-                      cursor: "pointer",
-                      zIndex: 10,
-                    }}
-                    onClick={e => {
-                      e.stopPropagation();
-                      goToPendingRequests();
-                    }}
-                    title="View pending session requests"
+
+
+        {/* Feature Navigation */}
+        <div className="mb-6">
+          <div className="flex space-x-2">
+            <Button
+              variant={activeFeature === 'timeline' ? 'default' : 'outline'}
+              onClick={() => setActiveFeature('timeline')}
+              className="flex items-center"
+            >
+              <MessageSquare className="h-4 w-4 mr-2" />
+              Feed Timeline
+            </Button>
+            <Button
+              variant={activeFeature === 'assignments' ? 'default' : 'outline'}
+              onClick={() => setActiveFeature('assignments')}
+              className="flex items-center"
+            >
+              <BookOpen className="h-4 w-4 mr-2" />
+              Bimbingan Tugas
+            </Button>
+            <Button
+              variant={activeFeature === 'activities' ? 'default' : 'outline'}
+              onClick={() => setActiveFeature('activities')}
+              className="flex items-center"
+            >
+              <Users className="h-4 w-4 mr-2" />
+              Aktivitas Kelompok
+            </Button>
+          </div>
+        </div>
+
+        {/* Active Feature Content */}
+        {activeFeature === 'timeline' && (
+          <>
+            {/* Timeline Feed */}
+            <div className="mb-8">
+              <TimelineFeed />
+            </div>
+            {/* Bookmark Lists */}
+            <BookmarkList />
+          </>
+        )}
+
+        {activeFeature === 'assignments' && (
+          <div className="mb-8">
+            <AssignmentMentoring />
+          </div>
+        )}
+
+        {activeFeature === 'activities' && (
+          <div className="mb-8">
+            <GroupActivities />
+          </div>
+        )}
+
+        {/* Helper/Requester Setup Modal */}
+        {showSetup && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+              <div className="p-6">
+                <div className="flex justify-between items-center mb-6">
+                  <h2 className="text-2xl font-bold">Atur Profil Anda</h2>
+                  <Button 
+                    variant="ghost" 
+                    onClick={() => setShowSetup(false)}
+                    className="text-gray-500 hover:text-gray-700"
                   >
-                    {pendingSessionCount}
-                  </span>
-                )}
+                    ✕
+                  </Button>
+                </div>
+                <HelperRequesterSetup 
+                  onComplete={() => {
+                    setShowSetup(false);
+                    // Refresh the profile data
+                    refreshProfile();
+                  }} 
+                />
               </div>
-            </CardContent>
-          </Card>
-
-          {/* Messages - Center */}
-          <Card className="hover:shadow-lg transition-shadow">
-            <CardHeader>
-              <CardTitle className="flex items-center">
-                <MessageSquare className="h-5 w-5 mr-2 text-primary" />
-                Messages
-                <span className="ml-2"><MessageNotification /></span>
-                <Button size="sm" variant="outline" className="ml-2" onClick={goToMessages}>
-                  View Messages
-                </Button>
-              </CardTitle>
-              <CardDescription>
-                Check your conversations and study session requests
-              </CardDescription>
-            </CardHeader>
-          </Card>
-
-          {/* Assignment Auctions - Right */}
-          <Card className="hover:shadow-lg transition-shadow cursor-pointer">
-            <CardHeader>
-              <CardTitle className="flex items-center">
-                <Gavel className="h-5 w-5 mr-2 text-primary" />
-                Assignment Auctions
-              </CardTitle>
-              <CardDescription>
-                Post tasks or assignments and let helpers bid on them
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button variant="outline" className="w-full" onClick={() => navigate("/auctions")}>Browse Auctions</Button>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Helper/Requester Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-          <Card className="bg-green-50 border-green-200 hover:shadow-lg transition-shadow cursor-pointer">
-            <CardHeader>
-              <CardTitle className="flex items-center text-green-800">
-                <HandHeart className="h-5 w-5 mr-2" />
-                Be a Helper
-              </CardTitle>
-              <CardDescription className="text-green-700">
-                Earn money by offering your skills and expertise to help others with various tasks
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button className="w-full bg-green-600 hover:bg-green-700" onClick={() => navigate("/marketplace")}>
-                Browse Helper Opportunities
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-orange-50 border-orange-200 hover:shadow-lg transition-shadow cursor-pointer">
-            <CardHeader>
-              <CardTitle className="flex items-center text-orange-800">
-                <Users className="h-5 w-5 mr-2" />
-                Need Help?
-              </CardTitle>
-              <CardDescription className="text-orange-700">
-                Find qualified helpers who can assist you with tasks and projects you need support with
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button className="w-full bg-orange-600 hover:bg-orange-700" onClick={() => navigate("/marketplace")}>
-                Find Helpers
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-
+            </div>
+          </div>
+        )}
 
       </div>
     </div>
