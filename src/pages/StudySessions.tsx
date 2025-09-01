@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { SessionActions } from "@/components/SessionActions";
+import { formatRupiah } from '@/lib/utils';
 
 interface StudySession {
   id: string;
@@ -156,7 +157,7 @@ const StudySessions = () => {
                 <div className="space-y-2">
                   <div><span className="font-medium">Subject:</span> {session.subject}</div>
                   <div><span className="font-medium">Date:</span> {session.scheduled_at ? new Date(session.scheduled_at).toLocaleString() : 'TBD'}</div>
-                  <div><span className="font-medium">Price:</span> {session.price_type === 'free' ? 'Free' : `${session.price_amount?.toLocaleString()} Rupiah/hour`}</div>
+                  <div><span className="font-medium">Price:</span> {session.price_type === 'free' ? 'Free' : `${formatRupiah(session.price_amount)}/hour`}</div>
                   <div><span className="font-medium">Meeting Type:</span> {session.meeting_type === 'in_person' ? 'In Person' : session.meeting_type === 'virtual' ? 'Virtual' : 'Both'}</div>
                   {session.description && (
                     <div><span className="font-medium">Description:</span> {session.description}</div>
@@ -180,7 +181,7 @@ const StudySessions = () => {
                         Negotiation History:
                         <ul>
                           {negotiationLog.map((log: { by: string; price_type: string; price_amount: number; time: string }, idx: number) => (
-                            <li key={idx}>{log.by === user?.id ? 'You' : 'Partner'} proposed {log.price_type === 'free' ? 'Free' : `${log.price_amount?.toLocaleString()} Rupiah/hour`} ({new Date(log.time).toLocaleString()})</li>
+                            <li key={idx}>{log.by === user?.id ? 'You' : 'Partner'} proposed {log.price_type === 'free' ? 'Free' : `${formatRupiah(log.price_amount)}/hour`} ({new Date(log.time).toLocaleString()})</li>
                           ))}
                         </ul>
                       </div>

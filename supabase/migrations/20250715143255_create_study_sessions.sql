@@ -1,0 +1,2 @@
+-- Storage bucket and policies removed to fix migration issues
+-- These can be set up manually if needed

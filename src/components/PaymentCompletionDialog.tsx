@@ -9,7 +9,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle, User, CreditCard, DollarSign } from "lucide-react";
+import { CheckCircle, User, CreditCard, DollarSign, MessageSquare } from "lucide-react";
+import { formatRupiah } from '@/lib/utils';
+import { useNavigate } from "react-router-dom";
 
 interface PaymentCompletionDialogProps {
   open: boolean;
@@ -31,6 +33,7 @@ export const PaymentCompletionDialog = ({
   amount,
 }: PaymentCompletionDialogProps) => {
   const [paymentProcessing, setPaymentProcessing] = useState(false);
+  const navigate = useNavigate();
 
   const formatAccountType = (type: string) => {
     switch (type) {
@@ -131,15 +134,15 @@ export const PaymentCompletionDialog = ({
               <div className="space-y-2">
                 <div className="flex justify-between">
                   <span className="text-sm text-muted-foreground">Session fee:</span>
-                  <span className="text-sm">Rp {amount.toLocaleString()}</span>
+                  <span className="text-sm">Rp {formatRupiah(amount)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-sm text-muted-foreground">Platform fee (5%):</span>
-                  <span className="text-sm">Rp {platformFee.toLocaleString()}</span>
+                  <span className="text-sm">Rp {formatRupiah(platformFee)}</span>
                 </div>
                 <div className="flex justify-between font-medium border-t pt-2">
                   <span className="text-sm">Total Amount:</span>
-                  <span className="text-sm">Rp {totalAmount.toLocaleString()}</span>
+                  <span className="text-sm">Rp {formatRupiah(totalAmount)}</span>
                 </div>
               </div>
             </CardContent>

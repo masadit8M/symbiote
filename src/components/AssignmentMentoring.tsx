@@ -39,15 +39,15 @@ interface AssignmentPost {
   title: string;
   description: string;
   subject: string;
-  difficulty: 'easy' | 'medium' | 'hard';
+  difficulty: string;
   budget: number;
   deadline: string;
   location: string;
-  type: 'request' | 'offer';
-  status: 'open' | 'in_progress' | 'completed';
+  type: string;
+  status: string;
   created_at: string;
   bids_count: number;
-  is_my_post: boolean;
+  is_my_post?: boolean;
 }
 
 export default function AssignmentMentoring() {
@@ -109,81 +109,27 @@ export default function AssignmentMentoring() {
     try {
       setLoading(true);
       
-      // Get assignments from localStorage
-      const storedAssignments = localStorage.getItem('assignment_posts');
-      let assignmentPosts: AssignmentPost[] = [];
-      
-      if (storedAssignments) {
-        assignmentPosts = JSON.parse(storedAssignments);
-      } else {
-        // Fallback to demo data if no assignments exist
-        assignmentPosts = [
-          {
-            id: '1',
-            user_id: 'user1',
-            user_name: 'Sari Wijaya',
-            user_avatar: '',
-            title: 'Butuh Bantuan Tugas Kalkulus II',
-            description: 'Saya butuh bantuan dengan turunan dan integral. Tugas harus selesai dalam 3 hari.',
-            subject: 'Mathematics',
-            difficulty: 'medium',
-            budget: 150000,
-            deadline: new Date(Date.now() + 1000 * 60 * 60 * 24 * 3).toISOString(),
-            location: 'Jakarta, Indonesia',
-            type: 'request',
-            status: 'open',
-            created_at: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
-            bids_count: 5,
-            is_my_post: false
-          },
-          {
-            id: '2',
-            user_id: 'user2',
-            user_name: 'Ahmad Rahman',
-            user_avatar: '',
-            title: 'Menawarkan Bantuan Pemrograman',
-            description: 'Saya dapat membantu dengan tugas JavaScript, React, dan Node.js. 3 tahun pengalaman.',
-            subject: 'Programming',
-            difficulty: 'hard',
-            budget: 200000,
-            deadline: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString(),
-            location: 'Bandung, Indonesia',
-            type: 'offer',
-            status: 'open',
-            created_at: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(),
-            bids_count: 0,
-            is_my_post: false
-          },
-          {
-            id: '3',
-            user_id: 'user3',
-            user_name: 'Maya Sari',
-            user_avatar: '',
-            title: 'Bantuan Laporan Praktikum Kimia',
-            description: 'Butuh bantuan menulis laporan praktikum untuk eksperimen kimia organik.',
-            subject: 'Chemistry',
-            difficulty: 'easy',
-            budget: 100000,
-            deadline: new Date(Date.now() + 1000 * 60 * 60 * 24 * 2).toISOString(),
-            location: 'Surabaya, Indonesia',
-            type: 'request',
-            status: 'open',
-            created_at: new Date(Date.now() - 1000 * 60 * 60 * 1).toISOString(),
-            bids_count: 3,
-            is_my_post: false
-          }
-        ];
-      }
+      // Get assignments from Supabase
+      const { data, error } = await supabase
+        .from('assignment_posts')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
 
       // Mark posts as user's own posts
       if (user) {
-        assignmentPosts = assignmentPosts.map(post => ({
+        setAssignments(data.map((post: AssignmentPost) => ({
           ...post,
           is_my_post: String(post.user_id) === String(user.id)
-        }));
+        })));
+      } else {
+        setAssignments(data.map((post: AssignmentPost) => ({
+          ...post,
+          is_my_post: false
+        })));
       }
 
-      setAssignments(assignmentPosts);
     } catch (error) {
       console.error('Error fetching assignments:', error);
       toast({
@@ -261,6 +207,13 @@ export default function AssignmentMentoring() {
     return true;
   });
 
+  // Total count for current tab (before search/subject/type filters)
+  const totalInActiveTab = assignments.filter(a => {
+    if (activeTab === "requests") return a.type === "request";
+    if (activeTab === "offers") return a.type === "offer";
+    return true;
+  }).length;
+
   const handleBid = (assignment: AssignmentPost) => {
     if (!user) {
       toast({
@@ -274,8 +227,35 @@ export default function AssignmentMentoring() {
     navigate(`/assignment-bid/${assignment.id}`);
   };
 
-  const handleContact = (assignment: AssignmentPost) => {
-    navigate(`/messages?assignment=${assignment.id}&user=${assignment.user_id}`);
+  const handleContact = async (assignment: AssignmentPost) => {
+    if (!user) {
+      toast({
+        title: "Authentication Required",
+        description: "Please sign in to send a message",
+        variant: "destructive",
+      });
+      return;
+    }
+    // Send a private message before navigating
+    const content = `Saya tertarik membantu tugas Anda: ${assignment.title}`;
+    const { error } = await supabase.from('private_messages').insert([
+      {
+        sender_id: user.id,
+        receiver_id: assignment.user_id,
+        content,
+        created_at: new Date().toISOString(),
+        read_at: null
+      }
+    ]);
+    if (error) {
+      toast({
+        title: "Gagal mengirim pesan",
+        description: error.message,
+        variant: "destructive",
+      });
+      return;
+    }
+    navigate(`/messages?partner=${assignment.user_id}`);
   };
 
   const handleFormSubmit = async (e: React.FormEvent) => {
@@ -348,9 +328,8 @@ export default function AssignmentMentoring() {
     setIsSubmitting(true);
 
     try {
-      // Create new assignment post
-      const newAssignment: AssignmentPost = {
-        id: `assignment_${Date.now()}`,
+      // Create new assignment post (only fields in table)
+      const assignmentInsert = {
         user_id: user.id,
         user_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'User',
         user_avatar: '',
@@ -364,21 +343,18 @@ export default function AssignmentMentoring() {
         type: formData.type,
         status: 'open',
         created_at: new Date().toISOString(),
-        bids_count: 0,
-        is_my_post: true
+        bids_count: 0
       };
-
-      // Add to local assignments
-      setAssignments(prev => [newAssignment, ...prev]);
-
-      // Save to localStorage for assignment posts
-      const existingAssignments = JSON.parse(localStorage.getItem('assignment_posts') || '[]');
-      const allAssignments = [newAssignment, ...existingAssignments];
-      localStorage.setItem('assignment_posts', JSON.stringify(allAssignments));
-
+      // Insert into Supabase
+      const { error: insertError } = await supabase
+        .from('assignment_posts')
+        .insert([assignmentInsert]);
+      if (insertError) {
+        console.error('Supabase error:', insertError);
+        throw insertError;
+      }
       // Create timeline post
       const timelinePost = {
-        id: `post_${Date.now()}_assignment`,
         type: formData.type === 'request' ? 'assignment_posted' : 'helper_available',
         user_id: user.id,
         user_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'User',
@@ -391,17 +367,11 @@ export default function AssignmentMentoring() {
         created_at: new Date().toISOString(),
         likes: 0,
         comments: 0,
-        bids: 0,
-        is_liked: false,
-        is_my_post: true,
-        is_bookmarked: false
+        bids: 0
       };
-
-      // Save to localStorage for timeline feed
-      const existingPosts = JSON.parse(localStorage.getItem('timeline_posts') || '[]');
-      const allPosts = [timelinePost, ...existingPosts];
-      localStorage.setItem('timeline_posts', JSON.stringify(allPosts));
-
+      await supabase.from('timeline_posts').insert([timelinePost]);
+      // Refresh assignments
+      await fetchAssignments();
       // Reset form
       setFormData({
         title: '',
@@ -414,20 +384,16 @@ export default function AssignmentMentoring() {
         location: '',
         type: 'request'
       });
-
-      // Close modal
       setShowCreateForm(false);
-
       toast({
         title: "Postingan Berhasil Dibuat",
         description: `${formData.type === 'request' ? 'Permintaan' : 'Penawaran helper'} Anda telah diposting dan akan muncul di feed timeline`,
       });
-
     } catch (error) {
       console.error('Error creating assignment post:', error);
       toast({
         title: "Error",
-        description: "Gagal membuat postingan. Silakan coba lagi.",
+        description: error?.message || "Gagal membuat postingan. Silakan coba lagi.",
         variant: "destructive",
       });
     } finally {
@@ -466,6 +432,9 @@ export default function AssignmentMentoring() {
           </h2>
           <p className="text-muted-foreground">
             Temukan pembantu untuk tugas Anda atau tawarkan keahlian Anda sebagai pembantu untuk mendapatkan uang
+          </p>
+          <p className="text-sm text-muted-foreground mt-1">
+            Menampilkan {filteredAssignments.length} dari {totalInActiveTab} postingan
           </p>
         </div>
         <Button onClick={() => setShowCreateForm(true)} className="flex items-center">
@@ -605,15 +574,8 @@ export default function AssignmentMentoring() {
                         <>
                           <Button
                             size="sm"
-                            onClick={() => handleBid(assignment)}
-                            className="bg-green-600 hover:bg-green-700"
-                          >
-                            Ajukan Tawaran
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
                             onClick={() => handleContact(assignment)}
+                            className="bg-blue-600 hover:bg-blue-700"
                           >
                             <MessageCircle className="h-4 w-4 mr-1" />
                             Hubungi

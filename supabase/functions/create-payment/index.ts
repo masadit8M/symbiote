@@ -4,6 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
 serve(async (req) => {
@@ -14,15 +15,18 @@ serve(async (req) => {
   try {
     const { sessionId, amount } = await req.json();
     
-    const supabaseClient = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_ANON_KEY") ?? ""
-    );
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+    const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+
+    // Two clients: one for auth (anon), one for DB (service role)
+    const supabaseAuth = createClient(SUPABASE_URL, ANON_KEY);
+    const supabaseService = createClient(SUPABASE_URL, SERVICE_KEY);
 
     // Get authenticated user
     const authHeader = req.headers.get("Authorization")!;
     const token = authHeader.replace("Bearer ", "");
-    const { data } = await supabaseClient.auth.getUser(token);
+    const { data } = await supabaseAuth.auth.getUser(token);
     const user = data.user;
     
     if (!user) {
@@ -30,7 +34,7 @@ serve(async (req) => {
     }
 
     // Get session details
-    const { data: session, error: sessionError } = await supabaseClient
+    const { data: session, error: sessionError } = await supabaseService
       .from('study_sessions')
       .select('*, requester:profiles!requester_id(*), helper:profiles!helper_id(*)')
       .eq('id', sessionId)
@@ -40,12 +44,42 @@ serve(async (req) => {
       throw new Error("Session not found");
     }
 
-    // Calculate platform fee (5%)
-    const platformFee = Math.floor(amount * 0.05);
+    // Fetch payee (helper) profile to determine platform fee tier
+    const { data: helperProfile, error: helperProfileError } = await supabaseService
+      .from('profiles')
+      .select('*')
+      .eq('user_id', session.helper_id)
+      .single();
+
+    if (helperProfileError || !helperProfile) {
+      throw new Error("Helper profile not found");
+    }
+
+    // Determine platform fee percentage
+    let platformFeePercent = 5;
+    if (helperProfile.premium_features) {
+      platformFeePercent = 3;
+    } else if (helperProfile.total_transactions && helperProfile.total_transactions >= 50) {
+      platformFeePercent = 2;
+    } else if (helperProfile.platform_fee_percentage) {
+      platformFeePercent = helperProfile.platform_fee_percentage;
+    }
+
+    // Calculate platform fee
+    const platformFee = Math.floor(amount * (platformFeePercent / 100));
     const totalAmount = amount + platformFee;
 
     // Create unique order ID
     const orderId = `session-${sessionId}-${Date.now()}`;
+
+    // Validate Midtrans server key
+    const midtransServerKey = Deno.env.get('MIDTRANS_SERVER_KEY');
+    if (!midtransServerKey) {
+      return new Response(JSON.stringify({ error: 'Missing MIDTRANS_SERVER_KEY in function environment' }), {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     // Prepare Midtrans transaction data
     const transactionData = {
@@ -71,7 +105,7 @@ serve(async (req) => {
           id: "platform_fee",
           price: platformFee,
           quantity: 1,
-          name: "Platform Fee (5%)",
+          name: `Platform Fee (${platformFeePercent}%)`,
         },
       ],
     };
@@ -84,7 +118,7 @@ serve(async (req) => {
       headers: {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
-        'Authorization': `Basic ${btoa(Deno.env.get('MIDTRANS_SERVER_KEY') + ':')}`,
+        'Authorization': `Basic ${btoa(midtransServerKey + ':')}`,
       },
       body: JSON.stringify(transactionData),
     });
@@ -93,11 +127,14 @@ serve(async (req) => {
     
     if (!midtransResponse.ok) {
       console.error('Midtrans error:', midtransData);
-      throw new Error(midtransData.error_messages?.join(', ') || 'Failed to create payment');
+      return new Response(JSON.stringify({ error: 'Midtrans error', details: midtransData }), {
+        status: 502,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     // Create payment transaction record
-    const { error: transactionError } = await supabaseClient
+    const { error: transactionError } = await supabaseService
       .from('payment_transactions')
       .insert({
         session_id: sessionId,
@@ -108,6 +145,8 @@ serve(async (req) => {
         total_amount: totalAmount,
         midtrans_order_id: orderId,
         payment_status: 'pending',
+        // Optionally store platformFeePercent for analytics
+        platform_fee_percent: platformFeePercent,
       });
 
     if (transactionError) {
@@ -124,7 +163,7 @@ serve(async (req) => {
 
   } catch (error) {
     console.error('Error creating payment:', error);
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: (error as Error).message || 'Unknown error' }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });

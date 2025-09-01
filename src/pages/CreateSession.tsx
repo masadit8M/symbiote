@@ -10,6 +10,7 @@ import { ArrowLeft, Send } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { formatRupiah } from '@/lib/utils';
 
 interface Profile {
   id: string;

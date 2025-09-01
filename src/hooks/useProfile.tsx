@@ -19,6 +19,19 @@ interface ProfileData {
   payment_account_name: string | null;
   pricing_type: string | null;
   pricing_amount: number | null;
+  // Revenue and platform fee fields
+  platform_fee_percentage?: number | null;
+  enable_dynamic_pricing?: boolean | null;
+  premium_features?: boolean | null;
+  total_earnings?: number | null;
+  total_platform_fees?: number | null;
+  net_earnings?: number | null;
+  total_transactions?: number | null;
+  monthly_earnings?: number | null;
+  auto_withdraw?: boolean | null;
+  withdraw_threshold?: number | null;
+  tax_deduction?: boolean | null;
+  invoice_generation?: boolean | null;
 }
 
 // Global state to share profile data across components

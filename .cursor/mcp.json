@@ -8,10 +8,10 @@
           "-y",
           "@supabase/mcp-server-supabase@latest",
           "--read-only",
-          "--project-ref=<https://eaeclnkjwkktfjqewmfx.supabase.co>"
+          "--project-ref=eaeclnkjwkktfjqewmfx"
         ],
         "env": {
-          "SUPABASE_ACCESS_TOKEN": "<sbp_270a6aa8c6777b9ecfd2b60c10982263cb143c5d>"
+          "SUPABASE_ACCESS_TOKEN": "sbp_270a6aa8c6777b9ecfd2b60c10982263cb143c5d"
         }
       }
     }

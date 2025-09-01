@@ -13,40 +13,17 @@ export const useUnreadMessages = () => {
       setLoading(false);
       return;
     }
-
     try {
-      // Get all sessions where the user is involved
-      const { data: sessions, error: sessionsError } = await supabase
-        .from('study_sessions')
-        .select('id')
-        .or(`requester_id.eq.${user.id},helper_id.eq.${user.id}`);
-
-      if (sessionsError) {
-        console.error('Sessions error:', sessionsError);
-        throw sessionsError;
-      }
-
-      if (!sessions || sessions.length === 0) {
-        setUnreadCount(0);
-        setLoading(false);
-        return;
-      }
-
-      const sessionIds = sessions.map(s => s.id);
-
-      // Count unread messages in these sessions (not sent by the current user)
-      const { count, error: countError } = await supabase
-        .from('messages')
+      // Count unread private messages for the current user
+      const { count, error } = await supabase
+        .from('private_messages')
         .select('*', { count: 'exact', head: true })
-        .in('session_id', sessionIds)
-        .neq('sender_id', user.id)
+        .eq('receiver_id', user.id)
         .is('read_at', null);
-
-      if (countError) {
-        console.error('Count error:', countError);
-        throw countError;
+      if (error) {
+        console.error('Count error:', error);
+        throw error;
       }
-
       setUnreadCount(count || 0);
     } catch (error) {
       console.error('Error fetching unread count:', error);
@@ -56,51 +33,40 @@ export const useUnreadMessages = () => {
     }
   };
 
-  const markAllAsRead = async (sessionId: string) => {
+  // Mark all messages from a specific partner as read
+  const markAllAsReadWithPartner = async (partnerId: string) => {
     if (!user) return;
-
     try {
-      // Update all unread messages in this session that are not from the current user
       const { error } = await supabase
-        .from('messages')
+        .from('private_messages')
         .update({ read_at: new Date().toISOString() })
-        .eq('session_id', sessionId)
-        .neq('sender_id', user.id)
+        .eq('sender_id', partnerId)
+        .eq('receiver_id', user.id)
         .is('read_at', null);
-
       if (error) {
         console.error('Error marking messages as read:', error);
         return;
       }
-
-      // Immediately refresh the count
       await fetchUnreadCount();
     } catch (error) {
-      console.error('Error in markAllAsRead:', error);
+      console.error('Error in markAllAsReadWithPartner:', error);
     }
   };
 
+  // Mark all unread messages as read (for all partners)
   const clearAllNotifications = async () => {
     if (!user) return;
-
     try {
-      // TEMP: Mark all unread messages (not sent by user) as read, regardless of session
       const { data: updated, error: updateError } = await supabase
-        .from('messages')
+        .from('private_messages')
         .update({ read_at: new Date().toISOString() })
-        .neq('sender_id', user.id)
+        .eq('receiver_id', user.id)
         .is('read_at', null);
-
-      console.log('Updated messages:', updated, 'Error:', updateError);
-
       if (updateError) {
         console.error('Error marking messages as read:', updateError);
         return;
       }
-
-      // Update the local count immediately
       setUnreadCount(0);
-      // Immediately fetch from backend to sync in case new messages arrive
       fetchUnreadCount();
     } catch (error) {
       console.error('Error in clearAllNotifications:', error);
@@ -109,17 +75,38 @@ export const useUnreadMessages = () => {
 
   useEffect(() => {
     fetchUnreadCount();
-    
-    // Set up a simple interval to refresh every 10 seconds
     const interval = setInterval(fetchUnreadCount, 10000);
-    
-    return () => clearInterval(interval);
+    let channel: any = null;
+    if (user) {
+      // Subscribe to new private_messages for this user
+      channel = supabase
+        .channel('private_messages_unread')
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'private_messages',
+            filter: `receiver_id=eq.${user.id}`,
+          },
+          (payload) => {
+            if (!payload.new.read_at) {
+              fetchUnreadCount();
+            }
+          }
+        )
+        .subscribe();
+    }
+    return () => {
+      clearInterval(interval);
+      if (channel) supabase.removeChannel(channel);
+    };
   }, [user]);
 
   return {
     unreadCount,
     loading,
-    markAllAsRead,
+    markAllAsReadWithPartner,
     clearAllNotifications,
     refreshCount: fetchUnreadCount
   };

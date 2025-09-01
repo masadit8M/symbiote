@@ -14,11 +14,22 @@ import {
   Users, 
   Plus, 
   Search, 
-  Calendar, 
-  MapPin, 
+  Calendar as CalendarIcon,
   Clock, 
-  DollarSign
+  DollarSign,
+  MapPin
 } from 'lucide-react';
+import { formatRupiah } from '@/lib/utils';
+import { Textarea } from './ui/textarea';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Calendar } from './ui/calendar';
+import { format } from 'date-fns';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 
 interface GroupActivity {
   id: string;
@@ -42,16 +53,59 @@ interface GroupActivity {
   is_joined: boolean;
 }
 
+interface NewActivity {
+  title: string;
+  description: string;
+  category: string;
+  activity_date: Date | undefined;
+  join_deadline: Date | undefined;
+  location: string;
+  max_participants: number;
+  fee: number;
+}
+
+// Local storage key for activities
+const ACTIVITIES_STORAGE_KEY = 'group_activities_data';
+
+// Helper functions for localStorage
+const getStoredActivities = (): GroupActivity[] => {
+  try {
+    const stored = localStorage.getItem(ACTIVITIES_STORAGE_KEY);
+    return stored ? JSON.parse(stored) : [];
+  } catch (error) {
+    console.error('Error reading activities from localStorage:', error);
+    return [];
+  }
+};
+
+const saveActivitiesToStorage = (activities: GroupActivity[]) => {
+  try {
+    localStorage.setItem(ACTIVITIES_STORAGE_KEY, JSON.stringify(activities));
+  } catch (error) {
+    console.error('Error saving activities to localStorage:', error);
+  }
+};
+
 export default function GroupActivities() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [activities, setActivities] = useState<GroupActivity[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedStatus, setSelectedStatus] = useState('all');
   const [activeTab, setActiveTab] = useState('all');
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [newActivity, setNewActivity] = useState<NewActivity>({
+    title: '',
+    description: '',
+    category: 'recreation',
+    activity_date: undefined,
+    join_deadline: undefined,
+    location: '',
+    max_participants: 10,
+    fee: 0,
+  });
 
   const categories = [
     { value: 'recreation', label: 'Rekreasi' },
@@ -68,73 +122,97 @@ export default function GroupActivities() {
     { value: 'completed', label: 'Selesai' }
   ];
 
-  useEffect(() => {
-    fetchActivities();
-  }, []);
-
+  // Load activities from localStorage and process them
   const fetchActivities = async () => {
-    try {
-      setLoading(true);
+    setLoading(true);
+    
+    // Simulate loading delay
+    setTimeout(() => {
+      const storedActivities = getStoredActivities();
       
-      const demoActivities: GroupActivity[] = [
-        {
-          id: '1',
-          user_id: 'user1',
-          user_name: 'Ahmad Rizki',
-          user_avatar: '',
-          title: 'Perjalanan Mendaki Gunung Bromo',
-          description: 'Bergabunglah dengan kami untuk petualangan mendaki yang seru ke Gunung Bromo.',
-          category: 'recreation',
-          activity_date: '2024-02-15T06:00:00Z',
-          join_deadline: '2024-02-10T23:59:59Z',
-          location: 'Mount Bromo, East Java',
-          max_participants: 15,
-          current_participants: 8,
-          fee: 500000,
-          is_paid: true,
-          status: 'open',
-          created_at: '2024-01-20T10:00:00Z',
-          participants: [],
-          is_my_activity: false,
-          is_joined: false
-        },
-        {
-          id: '2',
-          user_id: 'user2',
-          user_name: 'Budi Santoso',
-          user_avatar: '',
-          title: 'Kelompok Belajar: Matematika Lanjutan',
-          description: 'Kelompok belajar mingguan untuk matematika lanjutan.',
-          category: 'study',
-          activity_date: '2024-02-01T19:00:00Z',
-          join_deadline: '2024-01-30T23:59:59Z',
-          location: 'Campus Library, Room 301',
-          max_participants: 10,
-          current_participants: 6,
-          fee: 0,
-          is_paid: false,
-          status: 'open',
-          created_at: '2024-01-18T14:00:00Z',
-          participants: [],
-          is_my_activity: true,
-          is_joined: true
-        }
-      ];
-
-      setActivities(demoActivities);
-    } catch (error) {
-      console.error('Error fetching activities:', error);
-    } finally {
+      // Process activities to add user-specific flags
+      const processedActivities = storedActivities.map(activity => {
+        const isJoined = user ? activity.participants.some((p: any) => p.id === user.id) : false;
+        return {
+          ...activity,
+          is_my_activity: user ? activity.user_id === user.id : false,
+          is_joined: isJoined,
+        };
+      });
+      
+      setActivities(processedActivities);
       setLoading(false);
-    }
+    }, 500);
   };
 
-  const formatRupiah = (amount: number) => {
-    return new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
-      minimumFractionDigits: 0
-    }).format(amount);
+  useEffect(() => {
+    if (user) {
+      fetchActivities();
+    }
+  }, [user]);
+
+
+  
+  const handleCreateActivity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) {
+      alert('You must be logged in to create an activity.');
+      return;
+    }
+
+    if (!newActivity.activity_date || !newActivity.join_deadline) {
+      alert('Please select an activity date and join deadline.');
+      return;
+    }
+
+    // Create new activity
+    const newActivityData: GroupActivity = {
+      id: Date.now().toString(), // Simple ID generation
+      user_id: user.id,
+      user_name: user.user_metadata?.full_name || 'Anonymous',
+      user_avatar: user.user_metadata?.avatar_url,
+      title: newActivity.title,
+      description: newActivity.description,
+      category: newActivity.category as any,
+      activity_date: newActivity.activity_date.toISOString(),
+      join_deadline: newActivity.join_deadline.toISOString(),
+      location: newActivity.location,
+      max_participants: newActivity.max_participants,
+      current_participants: 0,
+      fee: newActivity.fee,
+      is_paid: newActivity.fee > 0,
+      status: 'open',
+      created_at: new Date().toISOString(),
+      participants: [],
+      is_my_activity: true,
+      is_joined: false,
+    };
+
+    // Get current activities from localStorage
+    const currentActivities = getStoredActivities();
+    
+    // Add new activity to the beginning (most recent first)
+    const updatedActivities = [newActivityData, ...currentActivities];
+    
+    // Save to localStorage
+    saveActivitiesToStorage(updatedActivities);
+    
+    // Update local state
+    setActivities(prev => [newActivityData, ...prev]);
+    
+    setShowCreateForm(false);
+    setNewActivity({
+      title: '',
+      description: '',
+      category: 'recreation',
+      activity_date: undefined,
+      join_deadline: undefined,
+      location: '',
+      max_participants: 10,
+      fee: 0,
+    });
+    
+    alert('Activity created successfully!');
   };
 
   const formatDate = (dateString: string) => {
@@ -192,18 +270,29 @@ export default function GroupActivities() {
       return;
     }
 
-    try {
-      setActivities(prev => prev.map(a => 
-        a.id === activity.id 
-          ? { ...a, is_joined: true, current_participants: a.current_participants + 1 }
-          : a
-      ));
-      
-      alert('Berhasil bergabung dengan aktivitas!');
-    } catch (error) {
-      console.error('Error joining activity:', error);
-      alert('Gagal bergabung dengan aktivitas');
-    }
+    // Update local state
+    const updatedActivities = activities.map(a => 
+      a.id === activity.id 
+        ? { 
+            ...a, 
+            is_joined: true, 
+            current_participants: a.current_participants + 1,
+            participants: [...a.participants, {
+              id: user.id,
+              name: user.user_metadata?.full_name || 'Anonymous',
+              avatar: user.user_metadata?.avatar_url,
+              status: 'confirmed'
+            }]
+          }
+        : a
+    );
+    
+    setActivities(updatedActivities);
+    
+    // Update localStorage
+    saveActivitiesToStorage(updatedActivities);
+    
+    alert('Berhasil bergabung dengan aktivitas!');
   };
 
   const handleLeave = async (activity: GroupActivity) => {
@@ -212,18 +301,24 @@ export default function GroupActivities() {
       return;
     }
 
-    try {
-      setActivities(prev => prev.map(a => 
-        a.id === activity.id 
-          ? { ...a, is_joined: false, current_participants: a.current_participants - 1 }
-          : a
-      ));
-      
-      alert('Berhasil keluar dari aktivitas');
-    } catch (error) {
-      console.error('Error leaving activity:', error);
-      alert('Gagal keluar dari aktivitas');
-    }
+    // Update local state
+    const updatedActivities = activities.map(a => 
+      a.id === activity.id 
+        ? { 
+            ...a, 
+            is_joined: false, 
+            current_participants: a.current_participants - 1,
+            participants: a.participants.filter(p => p.id !== user.id)
+          }
+        : a
+    );
+    
+    setActivities(updatedActivities);
+    
+    // Update localStorage
+    saveActivitiesToStorage(updatedActivities);
+    
+    alert('Berhasil keluar dari aktivitas');
   };
 
   const filteredActivities = activities.filter(activity => {
@@ -235,12 +330,16 @@ export default function GroupActivities() {
     let matchesTab = true;
     if (activeTab === 'my-activities') {
       matchesTab = activity.is_my_activity;
-    } else if (activeTab === 'joined') {
-      matchesTab = activity.is_joined;
     }
     
     return matchesSearch && matchesCategory && matchesStatus && matchesTab;
   });
+
+  // Total count before search/category/status filters, per active tab
+  const totalInActiveTab = activities.filter(activity => {
+    if (activeTab === 'my-activities') return activity.is_my_activity;
+    return true; // 'all'
+  }).length;
 
   if (loading) {
     return (
@@ -263,8 +362,6 @@ export default function GroupActivities() {
     );
   }
 
-
-  
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
@@ -275,6 +372,9 @@ export default function GroupActivities() {
           </h2>
           <p className="text-muted-foreground">
             Join group events, trips, and study groups with other students
+          </p>
+          <p className="text-sm text-muted-foreground mt-1">
+            Showing {filteredActivities.length} of {totalInActiveTab} activities
           </p>
         </div>
         <Button onClick={() => setShowCreateForm(true)} className="flex items-center">
@@ -287,15 +387,15 @@ export default function GroupActivities() {
         <CardContent className="pt-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="md:col-span-2">
-                          <Label>Cari Aktivitas</Label>
-            <div className="flex items-center space-x-2 mt-1">
-              <Search className="h-4 w-4 text-gray-400" />
-              <Input
-                placeholder="Cari berdasarkan judul atau deskripsi..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
+              <Label>Cari Aktivitas</Label>
+              <div className="flex items-center space-x-2 mt-1">
+                <Search className="h-4 w-4 text-gray-400" />
+                <Input
+                  placeholder="Cari berdasarkan judul atau deskripsi..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
             </div>
             <div>
               <Label>Kategori</Label>
@@ -334,10 +434,9 @@ export default function GroupActivities() {
       </Card>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="all">Semua Aktivitas ({activities.length})</TabsTrigger>
           <TabsTrigger value="my-activities">Aktivitas Saya ({activities.filter(a => a.is_my_activity).length})</TabsTrigger>
-          <TabsTrigger value="joined">Bergabung ({activities.filter(a => a.is_joined).length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="all" className="space-y-4">
@@ -357,6 +456,9 @@ export default function GroupActivities() {
                         <h3 className="font-semibold">{activity.title}</h3>
                         {activity.is_my_activity && (
                           <Badge variant="outline" className="text-xs">You</Badge>
+                        )}
+                        {activity.is_joined && (
+                          <Badge className="bg-green-100 text-green-800">Bergabung</Badge>
                         )}
                       </div>
                       <div className="flex items-center space-x-2 text-sm text-muted-foreground">
@@ -382,7 +484,7 @@ export default function GroupActivities() {
                 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                   <div className="flex items-center space-x-2">
-                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                    <CalendarIcon className="h-4 w-4 text-muted-foreground" />
                     <div>
                       <div className="font-medium">{formatDate(activity.activity_date)}</div>
                       <div className="text-xs text-muted-foreground">{formatTime(activity.activity_date)}</div>
@@ -399,6 +501,27 @@ export default function GroupActivities() {
                   <div className="flex items-center space-x-2">
                     <DollarSign className="h-4 w-4 text-muted-foreground" />
                     <span className="font-medium">{formatRupiah(activity.fee)}</span>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t">
+                  <h4 className="text-sm font-semibold mb-2">Participants ({activity.current_participants}/{activity.max_participants})</h4>
+                  <div className="flex items-center space-x-2">
+                    {activity.participants.map((participant) => (
+                      <TooltipProvider key={participant.id}>
+                        <Tooltip>
+                          <TooltipTrigger>
+                            <Avatar className="h-8 w-8 border-2 border-white">
+                              <AvatarImage src={participant.avatar} />
+                              <AvatarFallback>{participant.name.charAt(0)}</AvatarFallback>
+                            </Avatar>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p>{participant.name} - <span className="capitalize">{participant.status}</span></p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    ))}
                   </div>
                 </div>
 
@@ -480,7 +603,7 @@ export default function GroupActivities() {
                 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                   <div className="flex items-center space-x-2">
-                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                    <CalendarIcon className="h-4 w-4 text-muted-foreground" />
                     <div>
                       <div className="font-medium">{formatDate(activity.activity_date)}</div>
                       <div className="text-xs text-muted-foreground">{formatTime(activity.activity_date)}</div>
@@ -497,6 +620,27 @@ export default function GroupActivities() {
                   <div className="flex items-center space-x-2">
                     <DollarSign className="h-4 w-4 text-muted-foreground" />
                     <span className="font-medium">{formatRupiah(activity.fee)}</span>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t">
+                  <h4 className="text-sm font-semibold mb-2">Participants ({activity.current_participants}/{activity.max_participants})</h4>
+                  <div className="flex items-center space-x-2">
+                    {activity.participants.map((participant) => (
+                      <TooltipProvider key={participant.id}>
+                        <Tooltip>
+                          <TooltipTrigger>
+                            <Avatar className="h-8 w-8 border-2 border-white">
+                              <AvatarImage src={participant.avatar} />
+                              <AvatarFallback>{participant.name.charAt(0)}</AvatarFallback>
+                            </Avatar>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p>{participant.name} - <span className="capitalize">{participant.status}</span></p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    ))}
                   </div>
                 </div>
 
@@ -519,92 +663,7 @@ export default function GroupActivities() {
           ))}
         </TabsContent>
 
-        <TabsContent value="joined" className="space-y-4">
-          {filteredActivities.map((activity) => (
-            <Card key={activity.id} className="border-green-200 bg-green-50">
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center space-x-3">
-                    <Avatar className="h-10 w-10">
-                      <AvatarImage src={activity.user_avatar} />
-                      <AvatarFallback>
-                        {activity.user_name.split(' ').map(n => n[0]).join('').toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <div className="flex items-center space-x-2">
-                        <h3 className="font-semibold">{activity.title}</h3>
-                        <Badge variant="outline" className="text-xs">Bergabung</Badge>
-                      </div>
-                      <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-                        <span>by {activity.user_name}</span>
-                        <span>•</span>
-                        <Clock className="h-3 w-3" />
-                        <span>{formatTimeAgo(activity.created_at)}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Badge className={getStatusColor(activity.status)}>
-                      {activity.status}
-                    </Badge>
-                    <Badge variant="outline" className={getCategoryColor(activity.category)}>
-                      {categories.find(c => c.value === activity.category)?.label}
-                    </Badge>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm">{activity.description}</p>
-                
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                  <div className="flex items-center space-x-2">
-                    <Calendar className="h-4 w-4 text-muted-foreground" />
-                    <div>
-                      <div className="font-medium">{formatDate(activity.activity_date)}</div>
-                      <div className="text-xs text-muted-foreground">{formatTime(activity.activity_date)}</div>
-                    </div>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <MapPin className="h-4 w-4 text-muted-foreground" />
-                    <span>{activity.location}</span>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Users className="h-4 w-4 text-muted-foreground" />
-                    <span>{activity.current_participants}/{activity.max_participants} participants</span>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <DollarSign className="h-4 w-4 text-muted-foreground" />
-                    <span className="font-medium">{formatRupiah(activity.fee)}</span>
-                  </div>
-                </div>
 
-                <div className="flex items-center justify-between pt-3 border-t">
-                  <div className="flex items-center space-x-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleLeave(activity)}
-                      className="text-red-600 border-red-300 hover:bg-red-50"
-                    >
-                      Keluar Aktivitas
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => navigate(`/activity/${activity.id}`)}
-                    >
-                      Lihat Detail
-                    </Button>
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    Join deadline: {formatDate(activity.join_deadline)}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </TabsContent>
       </Tabs>
 
       {filteredActivities.length === 0 && (
@@ -613,23 +672,21 @@ export default function GroupActivities() {
           <p className="text-muted-foreground">
             {activeTab === "my-activities" 
               ? "Anda belum membuat aktivitas apapun."
-              : activeTab === "joined"
-              ? "Anda belum bergabung dengan aktivitas apapun."
               : "Tidak ada aktivitas ditemukan. Jadilah yang pertama membuatnya!"
             }
           </p>
-                      <Button 
-              onClick={() => setShowCreateForm(true)}
-              className="mt-4"
-            >
-              Buat Aktivitas
-            </Button>
+          <Button 
+            onClick={() => setShowCreateForm(true)}
+            className="mt-4"
+          >
+            Buat Aktivitas
+          </Button>
         </div>
       )}
 
       {showCreateForm && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+          <form onSubmit={handleCreateActivity} className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-6">
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-xl font-bold">Buat Aktivitas Kelompok</h2>
@@ -640,9 +697,104 @@ export default function GroupActivities() {
                   ✕
                 </Button>
               </div>
-              <p className="text-muted-foreground">Form pembuatan akan segera hadir...</p>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="title">Judul Aktivitas</Label>
+                  <Input id="title" value={newActivity.title} onChange={(e) => setNewActivity({...newActivity, title: e.target.value})} required />
+                </div>
+                <div>
+                  <Label htmlFor="description">Deskripsi</Label>
+                  <Textarea id="description" value={newActivity.description} onChange={(e) => setNewActivity({...newActivity, description: e.target.value})} required />
+                </div>
+                <div>
+                  <Label htmlFor="category">Kategori</Label>
+                   <Select value={newActivity.category} onValueChange={(value) => setNewActivity({...newActivity, category: value})}>
+                    <SelectTrigger id="category">
+                      <SelectValue placeholder="Pilih kategori" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.map((category) => (
+                        <SelectItem key={category.value} value={category.value}>
+                          {category.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="activity_date">Tanggal Aktivitas</Label>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          id="activity_date"
+                          variant={"outline"}
+                          className="w-full justify-start text-left font-normal"
+                        >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {newActivity.activity_date ? format(newActivity.activity_date, "PPP") : <span>Pilih tanggal</span>}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0">
+                        <Calendar
+                          mode="single"
+                          selected={newActivity.activity_date}
+                          onSelect={(date) => setNewActivity({...newActivity, activity_date: date})}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                   <div>
+                    <Label htmlFor="join_deadline">Batas Waktu Pendaftaran</Label>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          id="join_deadline"
+                          variant={"outline"}
+                          className="w-full justify-start text-left font-normal"
+                        >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {newActivity.join_deadline ? format(newActivity.join_deadline, "PPP") : <span>Pilih tanggal</span>}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0">
+                        <Calendar
+                          mode="single"
+                          selected={newActivity.join_deadline}
+                          onSelect={(date) => setNewActivity({...newActivity, join_deadline: date})}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="location">Lokasi</Label>
+                  <LocationSearch 
+                    value={newActivity.location} 
+                    onChange={(value) => setNewActivity({...newActivity, location: value})} 
+                  />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="max_participants">Partisipan Maksimal</Label>
+                    <Input id="max_participants" type="number" value={newActivity.max_participants} onChange={(e) => setNewActivity({...newActivity, max_participants: parseInt(e.target.value) || 0})} required />
+                  </div>
+                  <div>
+                    <Label htmlFor="fee">Biaya (Rp)</Label>
+                    <Input id="fee" type="number" value={newActivity.fee} onChange={(e) => setNewActivity({...newActivity, fee: parseInt(e.target.value) || 0})} required />
+                    <p className="text-xs text-muted-foreground mt-1">Isi 0 jika gratis.</p>
+                  </div>
+                </div>
+
+              </div>
+               <div className="flex justify-end space-x-2 pt-6">
+                <Button type="button" variant="outline" onClick={() => setShowCreateForm(false)}>Batal</Button>
+                <Button type="submit">Buat Aktivitas</Button>
+              </div>
             </div>
-          </div>
+          </form>
         </div>
       )}
     </div>

@@ -19,6 +19,13 @@ import StudySessions from "./pages/StudySessions";
 import StudyPartners from "./pages/StudyPartners";
 import AssignmentAuctions from "./pages/AssignmentAuctions";
 import HelperMarketplace from "./pages/HelperMarketplace";
+import PaymentSettings from "./pages/PaymentSettings";
+import ActivityDetails from "./pages/ActivityDetails";
+import SimpleNegotiation from "./pages/SimpleNegotiation";
+import NegotiationPage from "./pages/NegotiationPage";
+import MultiBidderTest from "./pages/MultiBidderTest";
+
+import UniqueCodeDebugger from "./components/UniqueCodeDebugger";
 
 const queryClient = new QueryClient();
 
@@ -50,6 +57,12 @@ const App = () => (
             <Route path="/profile" element={
               <ProtectedRoute>
                 <Profile />
+              </ProtectedRoute>
+            } />
+
+            <Route path="/activity/:id" element={
+              <ProtectedRoute>
+                <ActivityDetails />
               </ProtectedRoute>
             } />
             <Route path="/messages" element={
@@ -85,6 +98,31 @@ const App = () => (
             <Route path="/marketplace" element={
               <ProtectedRoute>
                 <HelperMarketplace />
+              </ProtectedRoute>
+            } />
+            <Route path="/simple-negotiation" element={
+              <ProtectedRoute>
+                <SimpleNegotiation />
+              </ProtectedRoute>
+            } />
+            <Route path="/negotiation" element={
+              <ProtectedRoute>
+                <NegotiationPage />
+              </ProtectedRoute>
+            } />
+            <Route path="/multi-bidder-test" element={
+              <ProtectedRoute>
+                <MultiBidderTest />
+              </ProtectedRoute>
+            } />
+            <Route path="/payment-settings" element={
+              <ProtectedRoute>
+                <PaymentSettings />
+              </ProtectedRoute>
+            } />
+            <Route path="/debug" element={
+              <ProtectedRoute>
+                <UniqueCodeDebugger />
               </ProtectedRoute>
             } />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

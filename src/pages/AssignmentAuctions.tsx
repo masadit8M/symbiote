@@ -10,6 +10,7 @@ import { MapPin, User, HandHeart, Users, ArrowLeft, Plus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import TimelineFeed from "@/components/TimelineFeed";
+import { formatRupiah } from '@/lib/utils';
 
 interface Profile {
   id: string;
@@ -235,7 +236,7 @@ export default function AssignmentAuctions() {
     };
     
     const suffix = pricingTypeSuffix[pricingType || ''] || '';
-    return `Rp ${pricingAmount.toLocaleString('id-ID')}${suffix}`;
+    return `Rp ${formatRupiah(pricingAmount)}${suffix}`;
   };
 
   const getCity = (address?: string) => {

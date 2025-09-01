@@ -492,13 +492,42 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
         console.log('Requester post created:', requesterPost);
       }
 
-      // Save to localStorage
+      // Save to Supabase using the proper createTimelinePost function
       if (newPosts.length > 0) {
-        // Remove any existing posts from this user with old names
-        const filteredExistingPosts = existingPosts.filter(post => post.user_id !== user.id);
-        const allPosts = [...newPosts, ...filteredExistingPosts];
-        localStorage.setItem('timeline_posts', JSON.stringify(allPosts));
-        
+        for (const post of newPosts) {
+          // Remove local-only fields and use the createTimelinePost function
+          const { id, is_liked, is_my_post, is_bookmarked, ...supabasePost } = post;
+          
+          // Import the createTimelinePost function from TimelineFeed
+          // Since we can't import it directly, we'll recreate the logic here
+          let postDataWithUniqueId = supabasePost;
+          if (supabasePost.type === 'helper_available' || supabasePost.type === 'requester_needs_help') {
+            const type = supabasePost.type === 'helper_available' ? 'helper' : 'requester';
+            const uniqueId = generateUniqueId(type, supabasePost.user_id, supabasePost.subject);
+            postDataWithUniqueId = { ...supabasePost, unique_id: uniqueId };
+            
+            console.log('🔍 Creating helper/requester post with unique ID:', {
+              type: supabasePost.type,
+              user_id: supabasePost.user_id,
+              subject: supabasePost.subject,
+              unique_id: uniqueId,
+              fullPostData: postDataWithUniqueId
+            });
+          }
+
+          const { error } = await supabase
+            .from('timeline_posts')
+            .insert([postDataWithUniqueId]);
+          if (error) {
+            console.error('Supabase insert error:', error);
+            toast({
+              title: "Error",
+              description: "Gagal membuat postingan timeline",
+              variant: "destructive",
+            });
+            return;
+          }
+        }
         toast({
           title: "Postingan Timeline Dibuat",
           description: `${newPosts.length} postingan ditambahkan ke feed timeline`,
@@ -524,6 +553,15 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
     const typeObj = pricingTypes.find(t => t.value === type);
     if (!amount) return "Hubungi untuk informasi harga";
     return `${formatRupiah(amount)}${typeObj ? typeObj.suffix : ''}`;
+  };
+
+  // Generate unique ID for helper/requester posts
+  const generateUniqueId = (type: 'helper' | 'requester', userId: string, subject?: string): string => {
+    const timestamp = Date.now().toString(36);
+    const userIdShort = userId.substring(0, 4);
+    const subjectCode = subject ? subject.substring(0, 3).toUpperCase() : 'GEN';
+    const typeCode = type === 'helper' ? 'H' : 'R';
+    return `${typeCode}${subjectCode}${userIdShort}${timestamp}`.toUpperCase();
   };
 
   const renderCategoryCards = (type: 'helper' | 'requester') => {

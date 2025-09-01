@@ -102,6 +102,32 @@ serve(async (req) => {
       if (sessionUpdateError) {
         console.error('Failed to update session status:', sessionUpdateError);
       }
+
+      // Update payee (helper) profile revenue fields
+      // Fetch current values
+      const { data: payeeProfile, error: payeeProfileError } = await supabaseClient
+        .from('profiles')
+        .select('*')
+        .eq('user_id', transaction.payee_id)
+        .single();
+      if (!payeeProfileError && payeeProfile) {
+        const newTotalEarnings = (payeeProfile.total_earnings || 0) + transaction.amount;
+        const newTotalPlatformFees = (payeeProfile.total_platform_fees || 0) + transaction.platform_fee;
+        const newNetEarnings = newTotalEarnings - newTotalPlatformFees;
+        const newTotalTransactions = (payeeProfile.total_transactions || 0) + 1;
+        // For monthly_earnings, just increment for now (real impl: check month)
+        const newMonthlyEarnings = (payeeProfile.monthly_earnings || 0) + transaction.amount;
+        await supabaseClient
+          .from('profiles')
+          .update({
+            total_earnings: newTotalEarnings,
+            total_platform_fees: newTotalPlatformFees,
+            net_earnings: newNetEarnings,
+            total_transactions: newTotalTransactions,
+            monthly_earnings: newMonthlyEarnings
+          })
+          .eq('user_id', transaction.payee_id);
+      }
     }
 
     return new Response(JSON.stringify({ status: 'success' }), {

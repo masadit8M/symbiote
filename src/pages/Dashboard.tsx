@@ -4,16 +4,19 @@ import { useProfile } from "@/hooks/useProfile";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogOut, MessageSquare, Calendar, Gavel, HandHeart, Users, BookOpen } from "lucide-react";
+import { LogOut, MessageSquare, Calendar, Gavel, HandHeart, Users, BookOpen, Settings, CreditCard } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import MessageNotification from "@/components/MessageNotification";
 import { usePendingSessionRequests } from "@/hooks/usePendingSessionRequests";
 import { supabase } from "@/integrations/supabase/client";
-import TimelineFeed from "@/components/TimelineFeed";
+import HelperRequesterFeed from "@/components/HelperRequesterFeed";
 import BookmarkList from "@/components/BookmarkList";
 import HelperRequesterSetup from "@/components/HelperRequesterSetup";
 import AssignmentMentoring from "@/components/AssignmentMentoring";
 import GroupActivities from "@/components/GroupActivities";
+import PersonalPaymentDashboard from "@/components/PersonalPaymentDashboard";
+// Removed PaymentSettings from dashboard navigation to simplify UX
+
 
 const Dashboard = () => {
   const { user, signOut } = useAuth();
@@ -21,7 +24,7 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const pendingSessionCount = usePendingSessionRequests();
   const [showSetup, setShowSetup] = useState(false);
-  const [activeFeature, setActiveFeature] = useState<'timeline' | 'assignments' | 'activities'>('timeline');
+  const [activeFeature, setActiveFeature] = useState<'timeline' | 'assignments' | 'activities' | 'payments'>('timeline');
 
   useEffect(() => {
     // Refresh profile data when component mounts or user changes
@@ -35,6 +38,19 @@ const Dashboard = () => {
     console.log('Dashboard - Profile data:', profile);
     console.log('Dashboard - User auth data:', user?.user_metadata);
   }, [profile, user]);
+
+  // Activate payments view when hash indicates payments
+  useEffect(() => {
+    const applyHashRoute = () => {
+      const hash = window.location.hash || '';
+      if (hash.includes('payments')) {
+        setActiveFeature('payments');
+      }
+    };
+    applyHashRoute();
+    window.addEventListener('hashchange', applyHashRoute);
+    return () => window.removeEventListener('hashchange', applyHashRoute);
+  }, []);
 
   const handleSignOut = async () => {
     await signOut();
@@ -78,6 +94,7 @@ const Dashboard = () => {
               <p className="text-sm text-muted-foreground">{user?.email}</p>
               <p className="text-xs text-orange-600">Lengkapi Profil Anda</p>
             </div>
+
             <div className="relative cursor-pointer hover:bg-muted/50 p-2 rounded-md transition-colors" onClick={() => navigate("/messages")}>
               <MessageSquare className="h-5 w-5 text-primary" />
               <MessageNotification />
@@ -99,21 +116,6 @@ const Dashboard = () => {
           <p className="text-muted-foreground">
             Siap untuk menawarkan bantuan atau mencari seseorang yang dapat membantu Anda?
           </p>
-          <Button 
-            onClick={() => setShowSetup(true)} 
-            className="mt-4"
-            variant="outline"
-          >
-            Input Helper/Requester
-          </Button>
-          <Button 
-            onClick={refreshProfile} 
-            className="mt-2 ml-2"
-            variant="ghost"
-            size="sm"
-          >
-            Refresh Profile Data
-          </Button>
         </div>
 
 
@@ -127,7 +129,7 @@ const Dashboard = () => {
               className="flex items-center"
             >
               <MessageSquare className="h-4 w-4 mr-2" />
-              Feed Timeline
+              Helper/Requester
             </Button>
             <Button
               variant={activeFeature === 'assignments' ? 'default' : 'outline'}
@@ -145,15 +147,25 @@ const Dashboard = () => {
               <Users className="h-4 w-4 mr-2" />
               Aktivitas Kelompok
             </Button>
+            <Button
+              variant={activeFeature === 'payments' ? 'default' : 'outline'}
+              onClick={() => setActiveFeature('payments')}
+              className="flex items-center"
+            >
+              <CreditCard className="h-4 w-4 mr-2" />
+              Payment Dashboard
+            </Button>
+            {/* Payment Settings button removed; Payment Dashboard is the single entry point */}
+
           </div>
         </div>
 
         {/* Active Feature Content */}
         {activeFeature === 'timeline' && (
           <>
-            {/* Timeline Feed */}
+            {/* Helper/Requester Feed */}
             <div className="mb-8">
-              <TimelineFeed />
+              <HelperRequesterFeed />
             </div>
             {/* Bookmark Lists */}
             <BookmarkList />
@@ -171,6 +183,16 @@ const Dashboard = () => {
             <GroupActivities />
           </div>
         )}
+
+        {activeFeature === 'payments' && (
+          <div className="mb-8">
+            <PersonalPaymentDashboard />
+          </div>
+        )}
+
+        {/* Payment Settings view removed from dashboard */}
+
+
 
         {/* Helper/Requester Setup Modal */}
         {showSetup && (

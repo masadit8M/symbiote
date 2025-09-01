@@ -76,10 +76,11 @@ const Chat = ({ sessionId, partnerName, onBack }: ChatProps) => {
 
   const fetchMessages = async () => {
     try {
+      // Fetch messages between the current user and the partner (sessionId is partner's user_id)
       const { data: messagesData, error: messagesError } = await supabase
-        .from('messages')
+        .from('private_messages')
         .select('*')
-        .eq('session_id', sessionId)
+        .or(`and(sender_id.eq.${user.id},receiver_id.eq.${sessionId}),and(sender_id.eq.${sessionId},receiver_id.eq.${user.id})`)
         .order('created_at', { ascending: true });
 
       if (messagesError) throw messagesError;
@@ -125,25 +126,24 @@ const Chat = ({ sessionId, partnerName, onBack }: ChatProps) => {
 
   const setupRealtimeSubscription = () => {
     const channel = supabase
-      .channel('messages')
+      .channel('private_messages')
       .on(
         'postgres_changes',
         {
           event: 'INSERT',
           schema: 'public',
-          table: 'messages',
-          filter: `session_id=eq.${sessionId}`,
+          table: 'private_messages',
+          filter: `or(and(sender_id.eq.${user.id},receiver_id.eq.${sessionId}),and(sender_id.eq.${sessionId},receiver_id.eq.${user.id}))`,
         },
         async (payload) => {
           const newMessage = payload.new as {
             id: string;
             content: string;
             sender_id: string;
+            receiver_id: string;
             created_at: string;
-            session_id: string;
             file_url?: string;
           };
-          
           // Fetch sender profile
           const { data: profileData } = await supabase
             .from('profiles')
@@ -201,7 +201,7 @@ const Chat = ({ sessionId, partnerName, onBack }: ChatProps) => {
     try {
       setUploading(true);
       const fileExt = file.name.split('.').pop();
-      const fileName = `${sessionId}/${Date.now()}.${fileExt}`;
+      const fileName = `${user.id}/${Date.now()}.${fileExt}`; // Use user.id for storage path
       
       const { data, error } = await supabase.storage
         .from('chat-attachments')
@@ -238,7 +238,6 @@ const Chat = ({ sessionId, partnerName, onBack }: ChatProps) => {
     setSending(true);
     try {
       let fileUrl = null;
-      
       // Upload file if selected
       if (selectedFile) {
         fileUrl = await uploadFile(selectedFile);
@@ -247,25 +246,20 @@ const Chat = ({ sessionId, partnerName, onBack }: ChatProps) => {
           return;
         }
       }
-
-      console.log('Sending message:', { sessionId, senderId: user.id, content: newMessage.trim(), fileUrl });
-      
+      // Insert into private_messages with sender_id and receiver_id
       const { data, error } = await supabase
-        .from('messages')
+        .from('private_messages')
         .insert({
-          session_id: sessionId,
           sender_id: user.id,
+          receiver_id: sessionId,
           content: newMessage.trim() || (selectedFile ? `Sent ${selectedFile.type.startsWith('image/') ? 'an image' : 'a file'}` : ''),
           file_url: fileUrl,
         })
         .select();
-
       if (error) {
         console.error('Supabase error:', error);
         throw error;
       }
-
-      console.log('Message sent successfully:', data);
       setNewMessage("");
       setSelectedFile(null);
       if (fileInputRef.current) {

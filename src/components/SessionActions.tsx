@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { PaymentButton } from "./PaymentButton";
 import { PaymentCompletionDialog } from "./PaymentCompletionDialog";
+import { formatRupiah } from '@/lib/utils';
 
 interface StudySession {
   id: string;
@@ -231,15 +232,15 @@ export const SessionActions = ({ session, currentUserId, onUpdate }: SessionActi
               <div className="space-y-2 text-xs text-muted-foreground mb-3">
                 <div className="flex justify-between">
                   <span>Session fee:</span>
-                  <span>Rp {session.price_amount?.toLocaleString()}</span>
+                  <span>{formatRupiah(session.price_amount || 0)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Platform fee (5%):</span>
-                  <span>Rp {session.price_amount ? Math.round(session.price_amount * 0.05).toLocaleString() : 0}</span>
+                  <span>{formatRupiah(session.price_amount ? Math.round(session.price_amount * 0.05) : 0)}</span>
                 </div>
                 <div className="flex justify-between font-medium border-t pt-1">
                   <span>Total:</span>
-                  <span>Rp {session.price_amount ? Math.round(session.price_amount * 1.05).toLocaleString() : 0}</span>
+                  <span>{formatRupiah(session.price_amount ? Math.round(session.price_amount * 1.05) : 0)}</span>
                 </div>
               </div>
               
@@ -274,15 +275,15 @@ export const SessionActions = ({ session, currentUserId, onUpdate }: SessionActi
               <div className="space-y-1 text-xs text-muted-foreground">
                 <div className="flex justify-between">
                   <span>Session fee:</span>
-                  <span>Rp {session.price_amount?.toLocaleString()}</span>
+                  <span>{formatRupiah(session.price_amount || 0)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Platform fee (5%):</span>
-                  <span>Rp {session.price_amount ? Math.round(session.price_amount * 0.05).toLocaleString() : 0}</span>
+                  <span>{formatRupiah(session.price_amount ? Math.round(session.price_amount * 0.05) : 0)}</span>
                 </div>
                 <div className="flex justify-between font-medium border-t pt-1">
                   <span>Total paid:</span>
-                  <span>Rp {session.price_amount ? Math.round(session.price_amount * 1.05).toLocaleString() : 0}</span>
+                  <span>{formatRupiah(session.price_amount ? Math.round(session.price_amount * 1.05) : 0)}</span>
                 </div>
               </div>
             </div>
@@ -311,15 +312,15 @@ export const SessionActions = ({ session, currentUserId, onUpdate }: SessionActi
               <div className="space-y-1 text-xs text-muted-foreground">
                 <div className="flex justify-between">
                   <span>Session fee:</span>
-                  <span>Rp {session.price_amount?.toLocaleString()}</span>
+                  <span>{formatRupiah(session.price_amount || 0)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Platform fee (5%):</span>
-                  <span>Rp {session.price_amount ? Math.round(session.price_amount * 0.05).toLocaleString() : 0}</span>
+                  <span>{formatRupiah(session.price_amount ? Math.round(session.price_amount * 0.05) : 0)}</span>
                 </div>
                 <div className="flex justify-between font-medium border-t pt-1">
                   <span>Total in escrow:</span>
-                  <span>Rp {session.price_amount ? Math.round(session.price_amount * 1.05).toLocaleString() : 0}</span>
+                  <span>{formatRupiah(session.price_amount ? Math.round(session.price_amount * 1.05) : 0)}</span>
                 </div>
               </div>
             </div>

@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { MapPin, User, HandHeart, Users, Clock, MessageCircle, Heart, Share2, MoreHorizontal, Bookmark, DollarSign, Handshake, Filter, X, Search, Facebook, Twitter, Instagram, MessageCircle as TelegramIcon } from "lucide-react";
+import { MapPin, User, HandHeart, Users, Clock, MessageCircle, Heart, Share2, MoreHorizontal, Bookmark, DollarSign, Handshake, Filter, X, Search, Facebook, Twitter, Instagram, MessageCircle as TelegramIcon, Wrench, Gavel } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
@@ -16,9 +16,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import LocationSearch from "./LocationSearch";
+import { formatRupiah } from '@/lib/utils';
+import { useNegotiationStore } from "@/lib/negotiationStore";
+import { generateUniqueCode } from "@/lib/uniqueCodeUtils";
 
 interface TimelinePost {
   id: string;
+  unique_id?: string; // Unique identifier for helper/requester posts
   type: 'assignment_posted' | 'bid_placed' | 'session_created' | 'helper_available' | 'requester_needs_help' | 'group_activity';
   user_id: string;
   user_name: string;
@@ -35,6 +39,7 @@ interface TimelinePost {
   is_liked?: boolean;
   is_my_post?: boolean;
   is_bookmarked?: boolean;
+  status?: string; // 'MEET DEMAND' when deal is accepted
 }
 
 interface FilterOptions {
@@ -44,7 +49,6 @@ interface FilterOptions {
   location: string;
   showHelpers: boolean;
   showRequesters: boolean;
-  showMyPosts: boolean;
 }
 
 export default function TimelineFeed() {
@@ -52,6 +56,7 @@ export default function TimelineFeed() {
   const { profile } = useProfile();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const { storePost } = useNegotiationStore();
   const [posts, setPosts] = useState<TimelinePost[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -64,7 +69,6 @@ export default function TimelineFeed() {
     location: '',
     showHelpers: true,
     showRequesters: true,
-    showMyPosts: true,
   });
 
   const availableSubjects = [
@@ -95,55 +99,87 @@ export default function TimelineFeed() {
     fixed: '',
   };
 
-  const formatRupiah = (amount: number) => {
-    if (!amount) return 'Rp -';
-    return `Rp ${amount.toLocaleString('id-ID')}`;
+  // Generate unique ID for helper/requester posts
+  const generateUniqueId = (type: 'helper' | 'requester', userId: string, subject?: string): string => {
+    const timestamp = Date.now().toString(36);
+    const userIdShort = userId.substring(0, 4);
+    const subjectCode = subject ? subject.substring(0, 3).toUpperCase() : 'GEN';
+    const typeCode = type === 'helper' ? 'H' : 'R';
+    return `${typeCode}${subjectCode}${userIdShort}${timestamp}`.toUpperCase();
   };
 
   useEffect(() => {
     fetchTimelinePosts();
   }, [user, profile]);
 
-  // Clean up old posts when user changes
+  // Listen for localStorage changes to refresh timeline when deals are accepted
   useEffect(() => {
-    if (user) {
-      // Remove any posts that have the current user's ID but wrong name (from previous sessions)
-      const storedPosts = localStorage.getItem('timeline_posts');
-      if (storedPosts) {
-        const posts = JSON.parse(storedPosts);
-        const cleanedPosts = posts.filter((post: TimelinePost) => {
-          // Keep posts that don't belong to current user
-          if (post.user_id !== user.id) return true;
-          
-          // Keep posts that belong to current user and have correct name
-          if (post.user_id === user.id && profile?.full_name) {
-            return post.user_name === profile.full_name;
-          }
-          
-          // Remove posts that belong to current user but have wrong name
-          return false;
-        });
-        
-        localStorage.setItem('timeline_posts', JSON.stringify(cleanedPosts));
-      }
-    }
-  }, [user, profile]);
+    const handleStorageChange = () => {
+      fetchTimelinePosts();
+    };
+
+    const handleTimelineRefresh = () => {
+      fetchTimelinePosts();
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('timelineRefresh', handleTimelineRefresh);
+    
+    // Also check for changes every 2 seconds to catch local updates
+    const interval = setInterval(() => {
+      fetchTimelinePosts();
+    }, 2000);
+
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('timelineRefresh', handleTimelineRefresh);
+      clearInterval(interval);
+    };
+  }, [user]);
 
   const fetchTimelinePosts = async () => {
     try {
       setRefreshing(true);
+      // Fetch posts from Supabase
+      const { data, error } = await supabase
+        .from('timeline_posts')
+        .select('*')
+        .order('created_at', { ascending: false });
+      let timelinePosts = data || [];
       
-      // Get posts from localStorage
-      const storedPosts = localStorage.getItem('timeline_posts');
-      let timelinePosts: TimelinePost[] = [];
+      console.log('📋 Fetched timeline posts:', timelinePosts);
       
-      if (storedPosts) {
-        timelinePosts = JSON.parse(storedPosts);
-      } else {
-        // Fallback to demo data if no posts exist
+      // Check for posts with unique_id and store them in negotiation store
+      const postsWithUniqueId = timelinePosts?.filter(post => post.unique_id) || [];
+      console.log('🔑 Posts with unique_id:', postsWithUniqueId);
+      
+      // Store existing posts in negotiation store for unique code lookup
+      postsWithUniqueId.forEach(post => {
+        if (post.unique_id && (post.type === 'helper_available' || post.type === 'requester_needs_help')) {
+          const type = post.type === 'helper_available' ? 'helper' : 'requester';
+          const postDataForStore = {
+            type: type as 'helper' | 'requester',
+            userId: post.user_id,
+            subject: post.subject || '',
+            description: post.content,
+            location: post.location || 'Location not available',
+            price: post.price,
+            priceType: post.price_type || 'unknown',
+            userName: post.user_name,
+            timestamp: new Date(post.created_at).getTime(),
+          };
+          
+          // Store the post data with the existing unique_id
+          storePost(post.unique_id, postDataForStore);
+          console.log('💾 Stored existing post data for unique code:', post.unique_id);
+        }
+      });
+      // If no posts in DB, use demo data
+      if (!timelinePosts.length) {
         timelinePosts = [
           {
             id: '1',
+            unique_id: 'HMATUSER1ABC123',
             type: 'helper_available',
             user_id: 'user1',
             user_name: 'Sari Wijaya',
@@ -163,6 +199,7 @@ export default function TimelineFeed() {
           },
           {
             id: '2',
+            unique_id: 'RPROUSER2DEF456',
             type: 'requester_needs_help',
             user_id: 'user2',
             user_name: 'Ahmad Rahman',
@@ -181,27 +218,29 @@ export default function TimelineFeed() {
             is_bookmarked: true
           }
         ];
+        
+        // Store demo posts in negotiation store
+        timelinePosts.forEach(post => {
+          if (post.unique_id && (post.type === 'helper_available' || post.type === 'requester_needs_help')) {
+            const type = post.type === 'helper_available' ? 'helper' : 'requester';
+            const postDataForStore = {
+              type: type as 'helper' | 'requester',
+              userId: post.user_id,
+              subject: post.subject || '',
+              description: post.content,
+              location: post.location || 'Location not available',
+              price: post.price,
+              priceType: post.price_type || 'unknown',
+              userName: post.user_name,
+              timestamp: new Date(post.created_at).getTime(),
+            };
+            
+            // Store the post data with the existing unique_id
+            storePost(post.unique_id, postDataForStore);
+            console.log('💾 Stored demo post data for unique code:', post.unique_id);
+          }
+        });
       }
-
-      // Only show posts from users who have actually set up helper/requester profiles
-      // Remove any demo posts that shouldn't exist
-      timelinePosts = timelinePosts.filter(post => {
-        // Keep demo posts from other users (user1, user2, etc.)
-        if (post.user_id === 'user1' || post.user_id === 'user2') {
-          return true;
-        }
-        
-        // For real users, only show posts if they have helper/requester data
-        if (post.user_id === user?.id) {
-          const hasHelperData = profile?.bio && profile.bio.includes('categories');
-          const hasRequesterData = profile?.expertise_areas && profile.expertise_areas.length > 0;
-          return hasHelperData || hasRequesterData;
-        }
-        
-        // Keep posts from other real users (they might have set up their profiles)
-        return true;
-      });
-
       // Update all posts with current profile names from database
       // This ensures all posts show the most up-to-date profile names
       for (let i = 0; i < timelinePosts.length; i++) {
@@ -266,6 +305,16 @@ export default function TimelineFeed() {
         });
       }
 
+      // Check for posts with "MEET DEMAND" status from localStorage
+      const timelinePostsWithStatus = JSON.parse(localStorage.getItem('timelinePosts') || '[]');
+      timelinePosts = timelinePosts.map(post => {
+        const matchingPost = timelinePostsWithStatus.find((lp: any) => lp.uniqueCode === post.unique_id);
+        if (matchingPost && matchingPost.status === 'MEET DEMAND') {
+          return { ...post, status: 'MEET DEMAND' };
+        }
+        return post;
+      });
+
       setPosts(timelinePosts);
     } catch (error) {
       console.error('Error fetching timeline posts:', error);
@@ -278,6 +327,67 @@ export default function TimelineFeed() {
       setLoading(false);
       setRefreshing(false);
     }
+  };
+
+  // 2. Provide a helper for creating a new post in Supabase:
+  const createTimelinePost = async (postData: Omit<TimelinePost, 'id' | 'created_at' | 'likes' | 'comments' | 'bids' | 'is_liked' | 'is_my_post' | 'is_bookmarked'>) => {
+    // Generate unique ID for helper/requester posts
+    let postDataWithUniqueId = postData;
+    if (postData.type === 'helper_available' || postData.type === 'requester_needs_help') {
+      const type = postData.type === 'helper_available' ? 'helper' : 'requester';
+      
+      // Store post data in negotiation store for unique code lookup
+      const postDataForStore = {
+        type: type as 'helper' | 'requester',
+        userId: postData.user_id,
+        subject: postData.subject || '',
+        description: postData.content,
+        location: postData.location || 'Location not available',
+        price: postData.price,
+        priceType: postData.price_type || 'unknown',
+        userName: postData.user_name,
+        timestamp: Date.now(),
+      };
+      
+      // Generate the unique code first
+      const uniqueCode = generateUniqueCode(postDataForStore);
+      
+      // Store the post data with this unique code
+      storePost(uniqueCode, postDataForStore);
+      
+      // Use the same unique code for the database
+      postDataWithUniqueId = { ...postData, unique_id: uniqueCode };
+      
+      // Debug logging
+      console.log('🔍 Creating helper/requester post with unique ID:', {
+        type: postData.type,
+        user_id: postData.user_id,
+        subject: postData.subject,
+        unique_id: uniqueCode,
+        fullPostData: postDataWithUniqueId
+      });
+    }
+
+    console.log('📝 Inserting post data:', postDataWithUniqueId);
+
+    const { data, error } = await supabase
+      .from('timeline_posts')
+      .insert([postDataWithUniqueId])
+      .select();
+
+    if (error) {
+      console.error('❌ Error creating post:', error);
+      toast({
+        title: 'Error',
+        description: 'Gagal membuat postingan',
+        variant: 'destructive',
+      });
+      return false;
+    }
+
+    console.log('✅ Post created successfully:', data);
+    await fetchTimelinePosts();
+    return true;
   };
 
   const handleLike = async (postId: string) => {
@@ -392,6 +502,7 @@ export default function TimelineFeed() {
   };
 
   const handleDeal = (post: TimelinePost) => {
+    // SIMPLE AND CLEAN LOGIC
     if (!user) {
       toast({
         title: "Authentication Required",
@@ -401,13 +512,43 @@ export default function TimelineFeed() {
       return;
     }
 
-    // Navigate to deal/negotiation page
-    navigate(`/messages?deal=${post.id}&partner=${post.user_id}`);
+    // Check if user is trying to bid on their own post
+    if (post.user_id === user.id) {
+      toast({
+        title: "Cannot Bid on Own Post",
+        description: "You cannot make a bid on your own post",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Get unique code for negotiation
+    const uniqueCode = post.unique_id || post.id;
     
-    toast({
-      title: "Deal Initiated",
-      description: "Starting negotiation with the user",
-    });
+    // STORE POST DATA IN LOCALSTORAGE FOR NEGOTIATION PAGE
+    const postDataForNegotiation = {
+      id: post.id,
+      unique_id: post.unique_id,
+      user_id: post.user_id,
+      user_name: post.user_name,
+      content: post.content,
+      subject: post.subject,
+      location: post.location,
+      price: post.price,
+      price_type: post.price_type,
+      created_at: post.created_at,
+      type: post.type
+    };
+    
+    // Store in localStorage so negotiation page can access it
+    localStorage.setItem('currentNegotiationPost', JSON.stringify(postDataForNegotiation));
+    
+    // NAVIGATE TO NEGOTIATION PAGE
+    const negotiationUrl = `/negotiation?code=${uniqueCode}`;
+    console.log('🔍 NEGO BUTTON CLICKED - Navigating to:', negotiationUrl);
+    
+    // Use window.location.href for immediate navigation
+    window.location.href = negotiationUrl;
   };
 
   const handleShare = (platform: string, post: TimelinePost) => {
@@ -522,7 +663,6 @@ export default function TimelineFeed() {
       location: '',
       showHelpers: true,
       showRequesters: true,
-      showMyPosts: true,
     });
   };
 
@@ -552,11 +692,6 @@ export default function TimelineFeed() {
       return false;
     }
     if (!activeFilters.showRequesters && (post.type === 'requester_needs_help' || post.type === 'assignment_posted' || post.type === 'group_activity')) {
-      return false;
-    }
-
-    // My posts filter
-    if (!activeFilters.showMyPosts && post.is_my_post) {
       return false;
     }
 
@@ -731,14 +866,6 @@ export default function TimelineFeed() {
                 />
                 <Label htmlFor="showRequesters" className="text-blue-800">Tampilkan Requester</Label>
               </div>
-              <div className="flex items-center space-x-2">
-                <Checkbox
-                  id="showMyPosts"
-                  checked={activeFilters.showMyPosts}
-                  onCheckedChange={(checked) => setActiveFilters(prev => ({ ...prev, showMyPosts: checked as boolean }))}
-                />
-                <Label htmlFor="showMyPosts" className="text-blue-800">Tampilkan Postingan Saya</Label>
-              </div>
             </div>
           </CardContent>
         </Card>
@@ -834,9 +961,52 @@ export default function TimelineFeed() {
               </div>
             )}
             
+            {/* MEET DEMAND Status */}
+            {post.status === 'MEET DEMAND' && (
+              <div className="flex items-center space-x-2">
+                <Badge className="bg-green-100 text-green-800 border-green-300">
+                  <Handshake className="h-3 w-3 mr-1" />
+                  MEET DEMAND
+                </Badge>
+                <span className="text-xs text-muted-foreground">
+                  Deal accepted - Payment pending
+                </span>
+              </div>
+            )}
+            
             {/* Action Buttons */}
             <div className="flex items-center justify-between pt-3 border-t">
               <div className="flex items-center space-x-4">
+                {/* Unique ID badge for helper/requester posts */}
+                {(() => {
+                  const shouldShowBadge = (post.type === 'helper_available' || post.type === 'requester_needs_help') && post.unique_id;
+                  console.log('🎯 Badge check for post:', {
+                    postId: post.id,
+                    type: post.type,
+                    unique_id: post.unique_id,
+                    shouldShowBadge
+                  });
+                  
+                  if (shouldShowBadge) {
+                    return (
+                      <Badge
+                        variant="secondary"
+                        className="text-xs font-mono cursor-pointer hover:bg-blue-100"
+                        onClick={() => {
+                          navigator.clipboard.writeText(post.unique_id);
+                          toast({
+                            title: "ID Copied!",
+                            description: `Unique ID ${post.unique_id} copied to clipboard`,
+                          });
+                        }}
+                        title="Click to copy unique ID"
+                      >
+                        {post.unique_id}
+                      </Badge>
+                    );
+                  }
+                  return null;
+                })()}
                 <Button
                   variant="ghost"
                   size="sm"
@@ -906,25 +1076,28 @@ export default function TimelineFeed() {
                   <span>{post.is_bookmarked ? 'Bookmarked' : 'Bookmark'}</span>
                 </Button>
 
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleBid(post)}
-                  className="flex items-center space-x-1 text-muted-foreground hover:text-green-600"
-                >
-                  <DollarSign className="h-4 w-4" />
-                  <span>Bid</span>
-                </Button>
-
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleDeal(post)}
-                  className="flex items-center space-x-1 text-muted-foreground hover:text-blue-600"
-                >
-                  <Handshake className="h-4 w-4" />
-                  <span>Deal</span>
-                </Button>
+                 {/* Nego/Meet Demand Button */}
+                 {post.status === 'MEET DEMAND' ? (
+                   <Button
+                     variant="outline"
+                     size="sm"
+                     disabled
+                     className="flex items-center space-x-1 bg-green-100 text-green-800 border-green-300 cursor-not-allowed"
+                   >
+                     <Handshake className="h-4 w-4" />
+                     <span>Meet Demand</span>
+                   </Button>
+                 ) : (
+                   <Button
+                     variant="default"
+                     size="sm"
+                     onClick={() => handleDeal(post)}
+                     className="flex items-center space-x-1 bg-orange-600 text-white hover:bg-orange-700 font-bold mr-2"
+                   >
+                     <Wrench className="h-4 w-4" />
+                     <span>NEGO</span>
+                   </Button>
+                 )}
               </div>
             </div>
           </CardContent>

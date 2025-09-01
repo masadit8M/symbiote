@@ -10,6 +10,7 @@ import { ArrowLeft, Search, Users, HandHeart, MessageSquare } from "lucide-react
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { formatRupiah } from '@/lib/utils';
 
 interface Profile {
   id: string;
@@ -137,31 +138,31 @@ const HelperMarketplace = () => {
               <Badge variant="outline" className="text-xs text-green-600">Free</Badge>
             )}
             {profile.pricing_type === 'hourly' && profile.pricing_amount && (
-              <Badge variant="outline" className="text-xs">Rp {profile.pricing_amount.toLocaleString('id-ID')}/hour</Badge>
+              <Badge variant="outline" className="text-xs">Rp {formatRupiah(profile.pricing_amount)}/hour</Badge>
             )}
             {profile.pricing_type === 'daily' && profile.pricing_amount && (
-              <Badge variant="outline" className="text-xs">Rp {profile.pricing_amount.toLocaleString('id-ID')}/day</Badge>
+              <Badge variant="outline" className="text-xs">Rp {formatRupiah(profile.pricing_amount)}/day</Badge>
             )}
             {profile.pricing_type === 'weekly' && profile.pricing_amount && (
-              <Badge variant="outline" className="text-xs">Rp {profile.pricing_amount.toLocaleString('id-ID')}/week</Badge>
+              <Badge variant="outline" className="text-xs">Rp {formatRupiah(profile.pricing_amount)}/week</Badge>
             )}
             {profile.pricing_type === 'monthly' && profile.pricing_amount && (
-              <Badge variant="outline" className="text-xs">Rp {profile.pricing_amount.toLocaleString('id-ID')}/month</Badge>
+              <Badge variant="outline" className="text-xs">Rp {formatRupiah(profile.pricing_amount)}/month</Badge>
             )}
             {profile.pricing_type === 'per_event' && profile.pricing_amount && (
-              <Badge variant="outline" className="text-xs">Rp {profile.pricing_amount.toLocaleString('id-ID')}/event</Badge>
+              <Badge variant="outline" className="text-xs">Rp {formatRupiah(profile.pricing_amount)}/event</Badge>
             )}
             {profile.pricing_type === 'per_session' && profile.pricing_amount && (
-              <Badge variant="outline" className="text-xs">Rp {profile.pricing_amount.toLocaleString('id-ID')}/session</Badge>
+              <Badge variant="outline" className="text-xs">Rp {formatRupiah(profile.pricing_amount)}/session</Badge>
             )}
             {profile.pricing_type === 'per_activity' && profile.pricing_amount && (
-              <Badge variant="outline" className="text-xs">Rp {profile.pricing_amount.toLocaleString('id-ID')}/activity</Badge>
+              <Badge variant="outline" className="text-xs">Rp {formatRupiah(profile.pricing_amount)}/activity</Badge>
             )}
             {profile.pricing_type === 'voluntary' && (
               <Badge variant="outline" className="text-xs text-purple-600">Voluntary Contributions</Badge>
             )}
             {profile.pricing_type === 'fixed' && profile.pricing_amount && (
-              <Badge variant="outline" className="text-xs">Rp {profile.pricing_amount.toLocaleString('id-ID')} (Fixed)</Badge>
+              <Badge variant="outline" className="text-xs">Rp {formatRupiah(profile.pricing_amount)} (Fixed)</Badge>
             )}
             {!profile.pricing_type && (
               <Badge variant="outline" className="text-xs text-muted-foreground">Not specified</Badge>

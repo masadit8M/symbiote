@@ -9,12 +9,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { ArrowLeft, Plus, X, Save, Camera, Upload } from "lucide-react";
+import { ArrowLeft, Plus, X, Save, Camera, Upload, Settings } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import UniversityMapPicker from "@/components/UniversityMapPicker";
 import LocationSearch from "@/components/LocationSearch";
+import { formatRupiah } from '@/lib/utils';
 
 interface ProfileData {
   full_name: string;
@@ -28,11 +29,6 @@ interface ProfileData {
   age: number | null;
   gender: 'male' | 'female' | 'non_binary' | 'prefer_not_to_say' | null;
   avatar_url: string | null;
-  payment_account_type: string | null;
-  payment_account_number: string | null;
-  payment_account_name: string | null;
-  pricing_type: string | null;
-  pricing_amount: number | null;
 }
 
 const Profile = () => {
@@ -56,11 +52,6 @@ const Profile = () => {
     age: null,
     gender: null,
     avatar_url: null,
-    payment_account_type: null,
-    payment_account_number: null,
-    payment_account_name: null,
-    pricing_type: null,
-    pricing_amount: null,
   });
 
   useEffect(() => {
@@ -96,11 +87,6 @@ const Profile = () => {
           age: data.age,
           gender: data.gender,
           avatar_url: data.avatar_url || null,
-          payment_account_type: data.payment_account_type || null,
-          payment_account_number: data.payment_account_number || null,
-          payment_account_name: data.payment_account_name || null,
-          pricing_type: (data as { pricing_type?: string }).pricing_type || null,
-          pricing_amount: (data as { pricing_amount?: number }).pricing_amount || null,
         });
       }
     } catch (error) {
@@ -513,92 +499,7 @@ const Profile = () => {
           </CardContent>
         </Card>
 
-        <Card className="mt-6">
-          <CardHeader>
-            <CardTitle>Payment Information</CardTitle>
-            <CardDescription>
-              Add your payment account details to receive payments when helping other students
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <Label htmlFor="payment_account_type">Payment Account Type</Label>
-              <Select value={profile.payment_account_type || ""} onValueChange={(value) => 
-                setProfile(prev => ({ ...prev, payment_account_type: value || null }))
-              }>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select payment method" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
-                  <SelectItem value="gopay">GoPay</SelectItem>
-                  <SelectItem value="ovo">OVO</SelectItem>
-                  <SelectItem value="dana">DANA</SelectItem>
-                  <SelectItem value="shopeepay">ShopeePay</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
 
-            <div>
-              <Label htmlFor="payment_account_number">Account Number</Label>
-              <Input
-                id="payment_account_number"
-                value={profile.payment_account_number || ""}
-                onChange={(e) => setProfile(prev => ({ ...prev, payment_account_number: e.target.value }))}
-                placeholder="Enter your account number or phone number"
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="payment_account_name">Account Name</Label>
-              <Input
-                id="payment_account_name"
-                value={profile.payment_account_name || ""}
-                onChange={(e) => setProfile(prev => ({ ...prev, payment_account_name: e.target.value }))}
-                placeholder="Enter the name on your account"
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="pricing_type">Pricing Type</Label>
-              <Select value={profile.pricing_type || ""} onValueChange={(value) => 
-                setProfile(prev => ({ ...prev, pricing_type: value || null, pricing_amount: value === 'free' ? 0 : prev.pricing_amount }))
-              }>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select pricing type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="free">Free</SelectItem>
-                  <SelectItem value="hourly">Per Hour</SelectItem>
-                  <SelectItem value="daily">Per Day</SelectItem>
-                  <SelectItem value="weekly">Per Week</SelectItem>
-                  <SelectItem value="monthly">Per Month</SelectItem>
-                  <SelectItem value="per_event">Per Event</SelectItem>
-                  <SelectItem value="per_session">Per Session</SelectItem>
-                  <SelectItem value="per_activity">Per Activity</SelectItem>
-                  <SelectItem value="voluntary">Voluntary Contributions</SelectItem>
-                  <SelectItem value="fixed">Fixed Contribution</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {profile.pricing_type && profile.pricing_type !== 'free' && profile.pricing_type !== 'voluntary' && (
-              <div>
-                <Label htmlFor="pricing_amount">Amount ($)</Label>
-                <Input
-                  id="pricing_amount"
-                  type="number"
-                  value={profile.pricing_amount || ""}
-                  onChange={(e) => setProfile(prev => ({ 
-                    ...prev, 
-                    pricing_amount: e.target.value ? parseInt(e.target.value) : null 
-                  }))}
-                  placeholder="Enter your rate"
-                />
-              </div>
-            )}
-          </CardContent>
-        </Card>
       </div>
     </div>
   );
