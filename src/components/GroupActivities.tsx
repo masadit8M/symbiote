@@ -10,12 +10,12 @@ import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import LocationSearch from './LocationSearch';
-import { 
-  Users, 
-  Plus, 
-  Search, 
+import {
+  Users,
+  Plus,
+  Search,
   Calendar as CalendarIcon,
-  Clock, 
+  Clock,
   DollarSign,
   MapPin
 } from 'lucide-react';
@@ -125,11 +125,11 @@ export default function GroupActivities() {
   // Load activities from localStorage and process them
   const fetchActivities = async () => {
     setLoading(true);
-    
+
     // Simulate loading delay
     setTimeout(() => {
       const storedActivities = getStoredActivities();
-      
+
       // Process activities to add user-specific flags
       const processedActivities = storedActivities.map(activity => {
         const isJoined = user ? activity.participants.some((p: any) => p.id === user.id) : false;
@@ -139,7 +139,7 @@ export default function GroupActivities() {
           is_joined: isJoined,
         };
       });
-      
+
       setActivities(processedActivities);
       setLoading(false);
     }, 500);
@@ -152,7 +152,7 @@ export default function GroupActivities() {
   }, [user]);
 
 
-  
+
   const handleCreateActivity = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
@@ -190,16 +190,16 @@ export default function GroupActivities() {
 
     // Get current activities from localStorage
     const currentActivities = getStoredActivities();
-    
+
     // Add new activity to the beginning (most recent first)
     const updatedActivities = [newActivityData, ...currentActivities];
-    
+
     // Save to localStorage
     saveActivitiesToStorage(updatedActivities);
-    
+
     // Update local state
     setActivities(prev => [newActivityData, ...prev]);
-    
+
     setShowCreateForm(false);
     setNewActivity({
       title: '',
@@ -211,7 +211,7 @@ export default function GroupActivities() {
       max_participants: 10,
       fee: 0,
     });
-    
+
     alert('Activity created successfully!');
   };
 
@@ -235,9 +235,9 @@ export default function GroupActivities() {
     const now = new Date();
     const date = new Date(dateString);
     const diffInHours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60));
-    
+
     if (diffInHours < 1) return 'Baru saja';
-    if (diffInHours < 24) return `${diffInHours} jam yang lalu`;
+    if (diffInHours < 24) return `${diffInHours} hours ago`;
     const diffInDays = Math.floor(diffInHours / 24);
     if (diffInDays < 7) return `${diffInDays} hari yang lalu`;
     return formatDate(dateString);
@@ -266,72 +266,72 @@ export default function GroupActivities() {
 
   const handleJoin = async (activity: GroupActivity) => {
     if (!user) {
-      alert('Silakan masuk untuk bergabung dengan aktivitas');
+      alert('Please sign in to join activity');
       return;
     }
 
     // Update local state
-    const updatedActivities = activities.map(a => 
-      a.id === activity.id 
-        ? { 
-            ...a, 
-            is_joined: true, 
-            current_participants: a.current_participants + 1,
-            participants: [...a.participants, {
-              id: user.id,
-              name: user.user_metadata?.full_name || 'Anonymous',
-              avatar: user.user_metadata?.avatar_url,
-              status: 'confirmed'
-            }]
-          }
+    const updatedActivities = activities.map(a =>
+      a.id === activity.id
+        ? {
+          ...a,
+          is_joined: true,
+          current_participants: a.current_participants + 1,
+          participants: [...a.participants, {
+            id: user.id,
+            name: user.user_metadata?.full_name || 'Anonymous',
+            avatar: user.user_metadata?.avatar_url,
+            status: 'confirmed'
+          }]
+        }
         : a
     );
-    
+
     setActivities(updatedActivities);
-    
+
     // Update localStorage
     saveActivitiesToStorage(updatedActivities);
-    
-    alert('Berhasil bergabung dengan aktivitas!');
+
+    alert('Successfully joined the activity!');
   };
 
   const handleLeave = async (activity: GroupActivity) => {
     if (!user) {
-      alert('Silakan masuk untuk keluar dari aktivitas');
+      alert('Please sign in to leave activity');
       return;
     }
 
     // Update local state
-    const updatedActivities = activities.map(a => 
-      a.id === activity.id 
-        ? { 
-            ...a, 
-            is_joined: false, 
-            current_participants: a.current_participants - 1,
-            participants: a.participants.filter(p => p.id !== user.id)
-          }
+    const updatedActivities = activities.map(a =>
+      a.id === activity.id
+        ? {
+          ...a,
+          is_joined: false,
+          current_participants: a.current_participants - 1,
+          participants: a.participants.filter(p => p.id !== user.id)
+        }
         : a
     );
-    
+
     setActivities(updatedActivities);
-    
+
     // Update localStorage
     saveActivitiesToStorage(updatedActivities);
-    
-    alert('Berhasil keluar dari aktivitas');
+
+    alert('Successfully left the activity');
   };
 
   const filteredActivities = activities.filter(activity => {
     const matchesSearch = activity.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         activity.description.toLowerCase().includes(searchTerm.toLowerCase());
+      activity.description.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCategory = selectedCategory === 'all' || activity.category === selectedCategory;
     const matchesStatus = selectedStatus === 'all' || activity.status === selectedStatus;
-    
+
     let matchesTab = true;
     if (activeTab === 'my-activities') {
       matchesTab = activity.is_my_activity;
     }
-    
+
     return matchesSearch && matchesCategory && matchesStatus && matchesTab;
   });
 
@@ -356,7 +356,7 @@ export default function GroupActivities() {
           </div>
         </div>
         <div className="text-center py-8">
-          <p>Memuat aktivitas...</p>
+          <p>Loading activities...</p>
         </div>
       </div>
     );
@@ -387,7 +387,7 @@ export default function GroupActivities() {
         <CardContent className="pt-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="md:col-span-2">
-              <Label>Cari Aktivitas</Label>
+              <Label>Search Activity</Label>
               <div className="flex items-center space-x-2 mt-1">
                 <Search className="h-4 w-4 text-gray-400" />
                 <Input
@@ -435,8 +435,8 @@ export default function GroupActivities() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="all">Semua Aktivitas ({activities.length})</TabsTrigger>
-          <TabsTrigger value="my-activities">Aktivitas Saya ({activities.filter(a => a.is_my_activity).length})</TabsTrigger>
+          <TabsTrigger value="all">All Activities ({activities.length})</TabsTrigger>
+          <TabsTrigger value="my-activities">My Activities ({activities.filter(a => a.is_my_activity).length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="all" className="space-y-4">
@@ -481,7 +481,7 @@ export default function GroupActivities() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-sm">{activity.description}</p>
-                
+
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                   <div className="flex items-center space-x-2">
                     <CalendarIcon className="h-4 w-4 text-muted-foreground" />
@@ -600,7 +600,7 @@ export default function GroupActivities() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-sm">{activity.description}</p>
-                
+
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                   <div className="flex items-center space-x-2">
                     <CalendarIcon className="h-4 w-4 text-muted-foreground" />
@@ -670,12 +670,12 @@ export default function GroupActivities() {
         <div className="text-center py-8">
           <Users className="h-12 w-12 text-gray-400 mx-auto mb-4" />
           <p className="text-muted-foreground">
-            {activeTab === "my-activities" 
-              ? "Anda belum membuat aktivitas apapun."
+            {activeTab === "my-activities"
+              ? "You haven't created any activities yet."
               : "Tidak ada aktivitas ditemukan. Jadilah yang pertama membuatnya!"
             }
           </p>
-          <Button 
+          <Button
             onClick={() => setShowCreateForm(true)}
             className="mt-4"
           >
@@ -689,9 +689,9 @@ export default function GroupActivities() {
           <form onSubmit={handleCreateActivity} className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-6">
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-xl font-bold">Buat Aktivitas Kelompok</h2>
-                <Button 
-                  variant="ghost" 
+                <h2 className="text-xl font-bold">Create Group Activity</h2>
+                <Button
+                  variant="ghost"
                   onClick={() => setShowCreateForm(false)}
                 >
                   ✕
@@ -699,16 +699,16 @@ export default function GroupActivities() {
               </div>
               <div className="space-y-4">
                 <div>
-                  <Label htmlFor="title">Judul Aktivitas</Label>
-                  <Input id="title" value={newActivity.title} onChange={(e) => setNewActivity({...newActivity, title: e.target.value})} required />
+                  <Label htmlFor="title">Activity Title</Label>
+                  <Input id="title" value={newActivity.title} onChange={(e) => setNewActivity({ ...newActivity, title: e.target.value })} required />
                 </div>
                 <div>
                   <Label htmlFor="description">Deskripsi</Label>
-                  <Textarea id="description" value={newActivity.description} onChange={(e) => setNewActivity({...newActivity, description: e.target.value})} required />
+                  <Textarea id="description" value={newActivity.description} onChange={(e) => setNewActivity({ ...newActivity, description: e.target.value })} required />
                 </div>
                 <div>
                   <Label htmlFor="category">Kategori</Label>
-                   <Select value={newActivity.category} onValueChange={(value) => setNewActivity({...newActivity, category: value})}>
+                  <Select value={newActivity.category} onValueChange={(value) => setNewActivity({ ...newActivity, category: value })}>
                     <SelectTrigger id="category">
                       <SelectValue placeholder="Pilih kategori" />
                     </SelectTrigger>
@@ -723,7 +723,7 @@ export default function GroupActivities() {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <Label htmlFor="activity_date">Tanggal Aktivitas</Label>
+                    <Label htmlFor="activity_date">Activity Date</Label>
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button
@@ -739,13 +739,13 @@ export default function GroupActivities() {
                         <Calendar
                           mode="single"
                           selected={newActivity.activity_date}
-                          onSelect={(date) => setNewActivity({...newActivity, activity_date: date})}
+                          onSelect={(date) => setNewActivity({ ...newActivity, activity_date: date })}
                           initialFocus
                         />
                       </PopoverContent>
                     </Popover>
                   </div>
-                   <div>
+                  <div>
                     <Label htmlFor="join_deadline">Batas Waktu Pendaftaran</Label>
                     <Popover>
                       <PopoverTrigger asChild>
@@ -762,7 +762,7 @@ export default function GroupActivities() {
                         <Calendar
                           mode="single"
                           selected={newActivity.join_deadline}
-                          onSelect={(date) => setNewActivity({...newActivity, join_deadline: date})}
+                          onSelect={(date) => setNewActivity({ ...newActivity, join_deadline: date })}
                           initialFocus
                         />
                       </PopoverContent>
@@ -771,27 +771,27 @@ export default function GroupActivities() {
                 </div>
                 <div>
                   <Label htmlFor="location">Lokasi</Label>
-                  <LocationSearch 
-                    value={newActivity.location} 
-                    onChange={(value) => setNewActivity({...newActivity, location: value})} 
+                  <LocationSearch
+                    value={newActivity.location}
+                    onChange={(value) => setNewActivity({ ...newActivity, location: value })}
                   />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <Label htmlFor="max_participants">Partisipan Maksimal</Label>
-                    <Input id="max_participants" type="number" value={newActivity.max_participants} onChange={(e) => setNewActivity({...newActivity, max_participants: parseInt(e.target.value) || 0})} required />
+                    <Input id="max_participants" type="number" value={newActivity.max_participants} onChange={(e) => setNewActivity({ ...newActivity, max_participants: parseInt(e.target.value) || 0 })} required />
                   </div>
                   <div>
                     <Label htmlFor="fee">Biaya (Rp)</Label>
-                    <Input id="fee" type="number" value={newActivity.fee} onChange={(e) => setNewActivity({...newActivity, fee: parseInt(e.target.value) || 0})} required />
-                    <p className="text-xs text-muted-foreground mt-1">Isi 0 jika gratis.</p>
+                    <Input id="fee" type="number" value={newActivity.fee} onChange={(e) => setNewActivity({ ...newActivity, fee: parseInt(e.target.value) || 0 })} required />
+                    <p className="text-xs text-muted-foreground mt-1">Enter 0 if free.</p>
                   </div>
                 </div>
 
               </div>
-               <div className="flex justify-end space-x-2 pt-6">
-                <Button type="button" variant="outline" onClick={() => setShowCreateForm(false)}>Batal</Button>
-                <Button type="submit">Buat Aktivitas</Button>
+              <div className="flex justify-end space-x-2 pt-6">
+                <Button type="button" variant="outline" onClick={() => setShowCreateForm(false)}>Cancel</Button>
+                <Button type="submit">Create Activity</Button>
               </div>
             </div>
           </form>

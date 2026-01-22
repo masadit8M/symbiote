@@ -9,10 +9,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { 
-  Wallet, 
-  CreditCard, 
-  TrendingUp, 
+import {
+  Wallet,
+  CreditCard,
+  TrendingUp,
   TrendingDown,
   Clock,
   CheckCircle,
@@ -155,6 +155,16 @@ export default function PersonalPaymentDashboard() {
     return () => window.removeEventListener('hashchange', applyHash);
   }, []);
 
+  // Auto-refresh when a new payment session is created
+  useEffect(() => {
+    const handleNewSession = () => {
+      console.log('🔄 New payment session detected, refreshing...');
+      fetchPendingPayments();
+    };
+    window.addEventListener('paymentSessionCreated', handleNewSession);
+    return () => window.removeEventListener('paymentSessionCreated', handleNewSession);
+  }, [user]);
+
   const fetchDashboardData = async () => {
     try {
       setLoading(true);
@@ -177,64 +187,74 @@ export default function PersonalPaymentDashboard() {
   };
 
   const fetchBalanceInfo = async () => {
+    let income = 0, spending = 0, pending = 0, monthlyIncome = 0, monthlySpending = 0;
+
+    // Try to fetch from Supabase (may fail if table doesn't exist)
     try {
-      // Fetch user's payment transactions
       const { data: transactions } = await supabase
         .from('payment_transactions')
         .select('*')
         .or(`payer_id.eq.${user?.id},payee_id.eq.${user?.id}`);
 
       if (transactions) {
-        const income = transactions
+        income = transactions
           .filter(t => t.payee_id === user?.id && t.payment_status === 'paid')
           .reduce((sum, t) => sum + t.amount, 0);
 
-        const spending = transactions
+        spending = transactions
           .filter(t => t.payer_id === user?.id && t.payment_status === 'paid')
           .reduce((sum, t) => sum + t.total_amount, 0);
 
-        const pending = transactions
+        pending = transactions
           .filter(t => t.payment_status === 'pending')
           .reduce((sum, t) => sum + (t.payee_id === user?.id ? t.amount : t.total_amount), 0);
 
         const currentMonth = new Date().getMonth();
         const currentYear = new Date().getFullYear();
 
-        const monthlyIncome = transactions
+        monthlyIncome = transactions
           .filter(t => {
             const date = new Date(t.created_at);
-            return t.payee_id === user?.id && 
-                   t.payment_status === 'paid' &&
-                   date.getMonth() === currentMonth &&
-                   date.getFullYear() === currentYear;
+            return t.payee_id === user?.id &&
+              t.payment_status === 'paid' &&
+              date.getMonth() === currentMonth &&
+              date.getFullYear() === currentYear;
           })
           .reduce((sum, t) => sum + t.amount, 0);
 
-        const monthlySpending = transactions
+        monthlySpending = transactions
           .filter(t => {
             const date = new Date(t.created_at);
-            return t.payer_id === user?.id && 
-                   t.payment_status === 'paid' &&
-                   date.getMonth() === currentMonth &&
-                   date.getFullYear() === currentYear;
+            return t.payer_id === user?.id &&
+              t.payment_status === 'paid' &&
+              date.getMonth() === currentMonth &&
+              date.getFullYear() === currentYear;
           })
           .reduce((sum, t) => sum + t.total_amount, 0);
-
-        setBalanceInfo({
-          current_balance: income - spending,
-          available_balance: income - spending - pending,
-          pending_balance: pending,
-          total_income: income,
-          total_spending: spending,
-          monthly_income: monthlyIncome,
-          monthly_spending: monthlySpending,
-          deposit_history: income,
-          withdrawal_history: spending
-        });
       }
     } catch (error) {
-      console.error('Error fetching balance info:', error);
+      console.log('⚠️ Supabase payment_transactions not available');
     }
+
+    // ALWAYS merge localStorage balance (from escrow releases)
+    const userBalances = JSON.parse(localStorage.getItem('userBalances') || '{}');
+    const localBalance = userBalances[user?.id || ''] || { available: 0, pending: 0 };
+    console.log('💰 User localStorage balance:', localBalance);
+
+    // Add localStorage income to totals
+    const totalLocalIncome = localBalance.available;
+
+    setBalanceInfo({
+      current_balance: income - spending + totalLocalIncome,
+      available_balance: income - spending - pending + totalLocalIncome,
+      pending_balance: pending + localBalance.pending,
+      total_income: income + totalLocalIncome,
+      total_spending: spending,
+      monthly_income: monthlyIncome + totalLocalIncome, // Simplified - assumes all from this month
+      monthly_spending: monthlySpending,
+      deposit_history: income + totalLocalIncome,
+      withdrawal_history: spending
+    });
   };
 
   const fetchPaymentStats = async () => {
@@ -315,6 +335,9 @@ export default function PersonalPaymentDashboard() {
   };
 
   const fetchPendingPayments = async () => {
+    let formattedPending: PaymentTransaction[] = [];
+
+    // Try to fetch from Supabase (may fail if table doesn't exist)
     try {
       const { data, error } = await supabase
         .from('payment_transactions')
@@ -323,24 +346,35 @@ export default function PersonalPaymentDashboard() {
         .eq('payment_status', 'pending')
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
+      if (!error && data) {
+        formattedPending = data.map(t => ({
+          id: t.id,
+          type: t.payee_id === user?.id ? 'income' : 'expense',
+          amount: t.payee_id === user?.id ? t.amount : t.total_amount,
+          description: `Pending payment for ${t.service_type || 'service'}`,
+          status: t.payment_status,
+          category: t.service_type || 'other',
+          created_at: t.created_at,
+          reference_id: t.midtrans_order_id,
+          payment_method: t.payment_method
+        }));
+      }
+    } catch (error) {
+      console.log('⚠️ Supabase payment_transactions not available, using localStorage only');
+    }
 
-      const formattedPending: PaymentTransaction[] = (data || []).map(t => ({
-        id: t.id,
-        type: t.payee_id === user?.id ? 'income' : 'expense',
-        amount: t.payee_id === user?.id ? t.amount : t.total_amount,
-        description: `Pending payment for ${t.service_type || 'service'}`,
-        status: t.payment_status,
-        category: t.service_type || 'other',
-        created_at: t.created_at,
-        reference_id: t.midtrans_order_id,
-        payment_method: t.payment_method
-      }));
-
-      // Merge lightweight local pending payment sessions (created on bid acceptance)
+    // ALWAYS load localStorage sessions (this is the main source for negotiation deals)
+    try {
       const localSessions = JSON.parse(localStorage.getItem('paymentSessions') || '[]');
+      console.log('📋 All local sessions:', localSessions);
+      console.log('👤 Current user ID:', user?.id);
+
       const localPending: PaymentTransaction[] = (Array.isArray(localSessions) ? localSessions : [])
-        .filter((s: any) => s?.status === 'awaiting_payment' && (s?.ownerId === user?.id || s?.bidderId === user?.id))
+        .filter((s: any) => {
+          const matchesUser = s?.status === 'awaiting_payment' && (s?.ownerId === user?.id || s?.bidderId === user?.id);
+          console.log(`  Session ${s?.uniqueCode}: ownerId=${s?.ownerId}, bidderId=${s?.bidderId}, matches=${matchesUser}`);
+          return matchesUser;
+        })
         .map((s: any) => ({
           id: s.id || `ls_${s.uniqueCode}`,
           type: s.ownerId === user?.id ? 'income' : 'expense',
@@ -358,9 +392,10 @@ export default function PersonalPaymentDashboard() {
       // Keep full local sessions for rich cards
       const allLocalSessions = Array.isArray(localSessions) ? localSessions : [];
       const sessionsForUser = allLocalSessions.filter((s: any) => (s.ownerId === user?.id || s.bidderId === user?.id) && s.status !== 'released');
+      console.log('💼 Sessions for current user:', sessionsForUser);
       setLocalDeals(sessionsForUser);
     } catch (error) {
-      console.error('Error fetching pending payments:', error);
+      console.error('Error loading localStorage sessions:', error);
     }
   };
 
@@ -373,46 +408,173 @@ export default function PersonalPaymentDashboard() {
   };
 
   const handleTopUpEscrow = (sessionId: string) => {
-    // Open payment modal rather than immediate funding
     const selected = localDeals.find((s) => s.id === sessionId);
     if (!selected) return;
+
+    // Open Midtrans payment link in new tab
+    const midtransPaymentLink = 'https://app.midtrans.com/payment-links/1cc49577-465e-4795-976d-2c1058513505';
+    window.open(midtransPaymentLink, '_blank');
+
+    // Also show toast with instructions
+    toast({
+      title: "Payment Link Opened",
+      description: `Complete payment for ${selected.uniqueCode}. After payment, click "I've Paid" to confirm.`,
+    });
+
+    // Store session info for when they return
     setPaySession(selected);
     setPayUniqueCode(selected.uniqueCode || '');
-    setPayMethod('bank_transfer');
-    setPayOpen(true);
   };
 
-  const handleMarkCompleteLocal = (sessionId: string) => {
+  // Confirm payment after user completes Midtrans payment
+  const handleConfirmPayment = (sessionId: string) => {
     const sessions = JSON.parse(localStorage.getItem('paymentSessions') || '[]');
     const next = (Array.isArray(sessions) ? sessions : []).map((s: any) => {
       if (s.id !== sessionId) return s;
-      const isOwner = s.ownerId === user?.id;
-      const isBidder = s.bidderId === user?.id;
-      const completedByOwner = isOwner ? true : s.completedByOwner || false;
-      const completedByBidder = isBidder ? true : s.completedByBidder || false;
-      let status = s.status;
-      let released_at = s.released_at;
-      if (s.status === 'funded' && completedByOwner && completedByBidder) {
-        status = 'released';
-        released_at = new Date().toISOString();
-        toast({ title: 'Payment Released', description: `Funds released to ${s.ownerName}` });
-      } else {
-        toast({ title: 'Completion Recorded', description: 'Waiting for the other party to complete.' });
-      }
-      return { ...s, completedByOwner, completedByBidder, status, released_at };
+      return {
+        ...s,
+        status: 'funded',
+        funded_at: new Date().toISOString()
+      };
     });
     localStorage.setItem('paymentSessions', JSON.stringify(next));
     setLocalDeals(next.filter((s: any) => (s.ownerId === user?.id || s.bidderId === user?.id) && s.status !== 'released'));
+
+    const session = next.find((s: any) => s.id === sessionId);
+    toast({
+      title: "✅ Payment Confirmed!",
+      description: `Escrow funded for ${session?.uniqueCode}. ${session?.ownerName} can now mark service as delivered.`,
+    });
+  };
+
+  // Helper balance management
+  const getUserBalance = () => {
+    const balances = JSON.parse(localStorage.getItem('userBalances') || '{}');
+    return balances[user?.id || ''] || { available: 0, pending: 0 };
+  };
+
+  const addToUserBalance = (userId: string, amount: number) => {
+    const balances = JSON.parse(localStorage.getItem('userBalances') || '{}');
+    if (!balances[userId]) {
+      balances[userId] = { available: 0, pending: 0 };
+    }
+    balances[userId].available += amount;
+    localStorage.setItem('userBalances', JSON.stringify(balances));
+    console.log(`💰 Added ${amount} to ${userId}'s balance. New balance: ${balances[userId].available}`);
+  };
+
+  // Helper marks service as delivered
+  const handleServiceDelivered = (sessionId: string) => {
+    const sessions = JSON.parse(localStorage.getItem('paymentSessions') || '[]');
+    const next = (Array.isArray(sessions) ? sessions : []).map((s: any) => {
+      if (s.id !== sessionId) return s;
+      return { ...s, helperConfirmed: true, helperConfirmedAt: new Date().toISOString() };
+    });
+    localStorage.setItem('paymentSessions', JSON.stringify(next));
+    setLocalDeals(next.filter((s: any) => (s.ownerId === user?.id || s.bidderId === user?.id) && s.status !== 'released'));
+    toast({
+      title: '✓ Service Marked Delivered',
+      description: 'Waiting for the payer to confirm they received the service.'
+    });
+  };
+
+  // Payer confirms service received - triggers payment release
+  const handleServiceReceived = (sessionId: string) => {
+    const sessions = JSON.parse(localStorage.getItem('paymentSessions') || '[]');
+    const next = (Array.isArray(sessions) ? sessions : []).map((s: any) => {
+      if (s.id !== sessionId) return s;
+
+      // Calculate platform fee - 2.5% for assignment mentoring (student), 5% for regular helper/requester
+      const isAssignmentMentoring = s.transactionType === 'assignment_mentoring';
+      const feePercentage = isAssignmentMentoring ? 0.025 : 0.05;
+      const platformFee = s.amount * feePercentage;
+      const finalAmount = s.amount - platformFee;
+      console.log(`💰 Transaction ${s.uniqueCode}: Fee ${feePercentage * 100}% = ${platformFee}, Final: ${finalAmount}`);
+
+      // Add to helper's (owner's) balance
+      addToUserBalance(s.ownerId, finalAmount);
+
+      // Create transaction history record
+      const transactionRecord = {
+        id: `txn_${Date.now()}`,
+        sessionId: s.id,
+        uniqueCode: s.uniqueCode,
+        payerId: s.bidderId,
+        payerName: s.bidderName,
+        payeeId: s.ownerId,
+        payeeName: s.ownerName,
+        subject: s.subject,
+        originalAmount: s.amount,
+        platformFee,
+        finalAmount,
+        status: 'completed',
+        completedAt: new Date().toISOString(),
+        type: 'escrow_release'
+      };
+
+      // Save to transaction history
+      const history = JSON.parse(localStorage.getItem('transactionHistory') || '[]');
+      history.push(transactionRecord);
+      localStorage.setItem('transactionHistory', JSON.stringify(history));
+      console.log('📝 Transaction added to history:', transactionRecord);
+
+      // Platform notification - store for admin review
+      const platformNotifications = JSON.parse(localStorage.getItem('platformNotifications') || '[]');
+      platformNotifications.push({
+        id: `notif_${Date.now()}`,
+        type: 'escrow_completed',
+        transactionId: transactionRecord.id,
+        message: `Escrow transaction completed: ${s.bidderName} → ${s.ownerName} for ${formatRupiah(s.amount)} (Fee: ${formatRupiah(platformFee)})`,
+        uniqueCode: s.uniqueCode,
+        payerName: s.bidderName,
+        payeeName: s.ownerName,
+        amount: s.amount,
+        platformFee,
+        finalAmount,
+        status: 'pending_review',
+        createdAt: new Date().toISOString()
+      });
+      localStorage.setItem('platformNotifications', JSON.stringify(platformNotifications));
+      console.log('🔔 Platform notification created - Transaction ready for review');
+      console.log('📧 PLATFORM ADMIN: New completed transaction requires fund release to:', s.ownerName);
+
+      toast({
+        title: '💰 Payment Released!',
+        description: `${formatRupiah(finalAmount)} transferred to ${s.ownerName}'s balance (${isAssignmentMentoring ? '2.5%' : '5%'} platform fee: ${formatRupiah(platformFee)})`
+      });
+
+      return {
+        ...s,
+        payerConfirmed: true,
+        payerConfirmedAt: new Date().toISOString(),
+        status: 'released',
+        released_at: new Date().toISOString(),
+        platformFee,
+        finalAmount,
+        transactionId: transactionRecord.id
+      };
+    });
+    localStorage.setItem('paymentSessions', JSON.stringify(next));
+    // Keep released sessions visible briefly for confirmation
+    setLocalDeals(next.filter((s: any) => (s.ownerId === user?.id || s.bidderId === user?.id)));
+
+    // Refresh balance display
+    fetchDashboardData();
+  };
+
+  // Legacy function - kept for backward compatibility
+  const handleMarkCompleteLocal = (sessionId: string) => {
+    handleServiceDelivered(sessionId);
   };
 
   const copyToClipboard = async (text: string) => {
-    try { await navigator.clipboard.writeText(text); toast({ title: 'Copied', description: 'Unique code copied to clipboard' }); } catch {}
+    try { await navigator.clipboard.writeText(text); toast({ title: 'Copied', description: 'Unique code copied to clipboard' }); } catch { }
   };
 
   const handleDeposit = async () => {
     try {
       setLoading(true);
-      
+
       // Create deposit transaction
       const { error } = await supabase
         .from('payment_transactions')
@@ -454,7 +616,7 @@ export default function PersonalPaymentDashboard() {
   const handleWithdraw = async () => {
     try {
       setLoading(true);
-      
+
       if (withdrawForm.amount > balanceInfo.available_balance) {
         toast({
           title: "Insufficient Balance",
@@ -543,7 +705,7 @@ export default function PersonalPaymentDashboard() {
 
   const filteredTransactions = transactions.filter(t => {
     const matchesSearch = t.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         t.category.toLowerCase().includes(searchTerm.toLowerCase());
+      t.category.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = filterStatus === 'all' || t.status === filterStatus;
     return matchesSearch && matchesStatus;
   });
@@ -626,14 +788,14 @@ export default function PersonalPaymentDashboard() {
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <Button 
+                <Button
                   onClick={() => setShowDepositModal(true)}
                   className="h-20 flex flex-col items-center justify-center"
                 >
                   <Plus className="h-6 w-6 mb-2" />
                   <span>Add Funds</span>
                 </Button>
-                <Button 
+                <Button
                   onClick={() => setShowWithdrawModal(true)}
                   variant="outline"
                   className="h-20 flex flex-col items-center justify-center"
@@ -641,7 +803,7 @@ export default function PersonalPaymentDashboard() {
                   <Minus className="h-6 w-6 mb-2" />
                   <span>Withdraw</span>
                 </Button>
-                <Button 
+                <Button
                   variant="outline"
                   className="h-20 flex flex-col items-center justify-center"
                 >
@@ -671,9 +833,8 @@ export default function PersonalPaymentDashboard() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className={`font-medium ${
-                        transaction.type === 'income' ? 'text-green-600' : 'text-red-600'
-                      }`}>
+                      <p className={`font-medium ${transaction.type === 'income' ? 'text-green-600' : 'text-red-600'
+                        }`}>
                         {transaction.type === 'income' ? '+' : '-'}{formatRupiah(transaction.amount)}
                       </p>
                       <Badge className={getStatusColor(transaction.status)}>
@@ -721,7 +882,7 @@ export default function PersonalPaymentDashboard() {
                 <CardTitle>Balance Actions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <Button 
+                <Button
                   onClick={() => setShowDepositModal(true)}
                   className="w-full"
                   size="lg"
@@ -729,7 +890,7 @@ export default function PersonalPaymentDashboard() {
                   <Plus className="h-4 w-4 mr-2" />
                   Add Funds
                 </Button>
-                <Button 
+                <Button
                   onClick={() => setShowWithdrawModal(true)}
                   variant="outline"
                   className="w-full"
@@ -766,9 +927,8 @@ export default function PersonalPaymentDashboard() {
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className={`font-medium ${
-                          transaction.type === 'deposit' ? 'text-green-600' : 'text-red-600'
-                        }`}>
+                        <p className={`font-medium ${transaction.type === 'deposit' ? 'text-green-600' : 'text-red-600'
+                          }`}>
                           {transaction.type === 'deposit' ? '+' : '-'}{formatRupiah(transaction.amount)}
                         </p>
                         <Badge className={getStatusColor(transaction.status)}>
@@ -815,9 +975,73 @@ export default function PersonalPaymentDashboard() {
           <Card>
             <CardHeader>
               <CardTitle>Transaction History</CardTitle>
+              <CardDescription>
+                Complete record of all your transactions
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
+                {/* Escrow Transactions from localStorage */}
+                {(() => {
+                  const escrowHistory = JSON.parse(localStorage.getItem('transactionHistory') || '[]')
+                    .filter((t: any) => t.payerId === user?.id || t.payeeId === user?.id)
+                    .sort((a: any, b: any) => new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime());
+
+                  if (escrowHistory.length > 0) {
+                    return escrowHistory.map((txn: any) => {
+                      const isPayee = txn.payeeId === user?.id;
+                      return (
+                        <div key={txn.id} className="p-4 border-2 rounded-lg bg-gradient-to-r from-green-50 to-emerald-50 border-green-200">
+                          <div className="flex items-center justify-between mb-2">
+                            <div className="flex items-center gap-2">
+                              <CheckCircle className="h-5 w-5 text-green-600" />
+                              <span className="font-medium">
+                                {isPayee ? 'Payment Received' : 'Payment Sent'}
+                              </span>
+                            </div>
+                            <Badge className="bg-green-100 text-green-800">Completed</Badge>
+                          </div>
+
+                          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                            <div>
+                              <div className="text-muted-foreground">Unique Code</div>
+                              <div className="font-mono font-medium">{txn.uniqueCode}</div>
+                            </div>
+                            <div>
+                              <div className="text-muted-foreground">{isPayee ? 'From' : 'To'}</div>
+                              <div className="font-medium">{isPayee ? txn.payerName : txn.payeeName}</div>
+                            </div>
+                            <div>
+                              <div className="text-muted-foreground">Amount</div>
+                              <div className={`font-bold ${isPayee ? 'text-green-600' : 'text-red-600'}`}>
+                                {isPayee ? '+' : '-'}{formatRupiah(isPayee ? txn.finalAmount : txn.originalAmount)}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-muted-foreground">Date</div>
+                              <div>{formatDate(txn.completedAt)}</div>
+                            </div>
+                          </div>
+
+                          {isPayee && (
+                            <div className="mt-2 text-xs text-muted-foreground">
+                              Platform fee: {formatRupiah(txn.platformFee)} (5%)
+                            </div>
+                          )}
+
+                          {txn.subject && (
+                            <div className="mt-2 text-sm text-muted-foreground">
+                              Service: {txn.subject}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    });
+                  }
+                  return null;
+                })()}
+
+                {/* Legacy transactions from Supabase */}
                 {filteredTransactions.map((transaction) => (
                   <div key={transaction.id} className="flex items-center justify-between p-4 border rounded-lg">
                     <div className="flex items-center space-x-3">
@@ -830,9 +1054,8 @@ export default function PersonalPaymentDashboard() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className={`font-medium ${
-                        transaction.type === 'income' ? 'text-green-600' : 'text-red-600'
-                      }`}>
+                      <p className={`font-medium ${transaction.type === 'income' ? 'text-green-600' : 'text-red-600'
+                        }`}>
                         {transaction.type === 'income' ? '+' : '-'}{formatRupiah(transaction.amount)}
                       </p>
                       <Badge className={getStatusColor(transaction.status)}>
@@ -841,6 +1064,18 @@ export default function PersonalPaymentDashboard() {
                     </div>
                   </div>
                 ))}
+
+                {/* Empty state */}
+                {filteredTransactions.length === 0 && (() => {
+                  const escrowHistory = JSON.parse(localStorage.getItem('transactionHistory') || '[]')
+                    .filter((t: any) => t.payerId === user?.id || t.payeeId === user?.id);
+                  return escrowHistory.length === 0;
+                })() && (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <History className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                      <p>No transaction history yet</p>
+                    </div>
+                  )}
               </div>
             </CardContent>
           </Card>
@@ -865,56 +1100,118 @@ export default function PersonalPaymentDashboard() {
                 )}
 
                 {/* Local session rich cards (negotiation-based) */}
-                {localDeals.map((s) => (
-                  <div key={s.id} className="border rounded-lg p-4 bg-yellow-50">
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="font-medium">Deal with {s.bidderName}</div>
-                      <Badge className="bg-yellow-200 text-yellow-800 capitalize">{s.status.replace('_', ' ')}</Badge>
-                    </div>
-                    <div className="text-sm text-muted-foreground mb-2">Accepted on {formatDate(s.created_at)}</div>
-                    <div className="mb-3">
-                      <div className="font-medium">{s.subject || 'Negotiation'}</div>
-                      <div className="text-sm">{s.description || ''}</div>
-                    </div>
-                    <div className="text-sm mb-2">
-                      <div>Amount: <span className="font-medium">{formatRupiah(s.amount)}</span> / {s.priceType}</div>
-                    </div>
-                    <div className="bg-blue-50 border border-blue-200 rounded p-2 flex items-center justify-between">
-                      <div>
-                        <div className="text-xs text-muted-foreground">Unique Code</div>
-                        <div className="font-mono text-blue-800">{s.uniqueCode}</div>
+                {localDeals.map((s) => {
+                  const isOwner = s.ownerId === user?.id;
+                  const isBidder = s.bidderId === user?.id;
+                  const userRole = isOwner ? 'You will receive payment' : 'You need to pay';
+                  const roleColor = isOwner ? 'text-green-600' : 'text-red-600';
+                  const partnerName = isOwner ? s.bidderName : s.ownerName;
+                  const partnerRole = isOwner ? 'Payer' : 'Payee';
+
+                  return (
+                    <div key={s.id} className="border-2 rounded-lg p-4 bg-gradient-to-r from-yellow-50 to-orange-50 border-yellow-300">
+                      {/* Header with role indicator */}
+                      <div className="flex items-center justify-between mb-3">
+                        <div>
+                          <div className="font-bold text-lg">Deal with {partnerName}</div>
+                          <div className={`text-sm font-medium ${roleColor}`}>{userRole}</div>
+                        </div>
+                        <Badge className="bg-yellow-200 text-yellow-800 capitalize text-sm px-3 py-1">{s.status.replace('_', ' ')}</Badge>
                       </div>
-                      <Button size="sm" variant="outline" onClick={() => copyToClipboard(s.uniqueCode)}>Copy</Button>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mt-3">
-                      {/* Only the bidder can pay to escrow */}
-                      {s.status === 'awaiting_payment' && s.bidderId === user?.id && (
-                        <Button className="bg-green-600 hover:bg-green-700" onClick={() => handleTopUpEscrow(s.id)}>
-                          $ Pay via Escrow
-                        </Button>
-                      )}
 
-                      {/* Owner sees waiting message while bidder funds the escrow */}
-                      {s.status === 'awaiting_payment' && s.ownerId === user?.id && (
-                        <div className="text-sm text-muted-foreground self-center">Waiting for bidder to pay to escrow…</div>
-                      )}
+                      {/* Prominent Unique Code Section */}
+                      <div className="bg-blue-100 border-2 border-blue-300 rounded-lg p-3 mb-4">
+                        <div className="text-xs text-blue-600 font-medium mb-1">UNIQUE CODE</div>
+                        <div className="flex items-center justify-between">
+                          <div className="font-mono text-xl font-bold text-blue-800">{s.uniqueCode}</div>
+                          <Button size="sm" variant="outline" className="bg-white" onClick={() => copyToClipboard(s.uniqueCode)}>
+                            📋 Copy
+                          </Button>
+                        </div>
+                        <div className="text-xs text-blue-600 mt-1">Share this code with {partnerName} to verify the transaction</div>
+                      </div>
 
-                      {/* After funded, both parties can complete */}
+                      {/* Transaction Details */}
+                      <div className="grid grid-cols-2 gap-4 mb-3">
+                        <div className="bg-white rounded p-2">
+                          <div className="text-xs text-muted-foreground">{partnerRole}</div>
+                          <div className="font-medium">{partnerName}</div>
+                        </div>
+                        <div className="bg-white rounded p-2">
+                          <div className="text-xs text-muted-foreground">Amount</div>
+                          <div className="font-bold text-lg">{formatRupiah(s.amount)}</div>
+                          <div className="text-xs text-muted-foreground">per {s.priceType}</div>
+                        </div>
+                      </div>
+
+                      {/* Subject and Date */}
+                      <div className="text-sm text-muted-foreground mb-3">
+                        {s.subject && <span className="font-medium">{s.subject}</span>}
+                        {s.subject && ' • '}
+                        Deal made on {formatDate(s.created_at)}
+                      </div>
+
+                      {/* Action Buttons - Fraud Prevention Flow */}
+                      <div className="flex flex-wrap gap-2">
+                        {/* AWAITING PAYMENT: Bidder can pay and confirm */}
+                        {s.status === 'awaiting_payment' && isBidder && (
+                          <>
+                            <Button className="bg-green-600 hover:bg-green-700 flex-1" onClick={() => handleTopUpEscrow(s.id)}>
+                              💳 Pay to Escrow
+                            </Button>
+                            <Button className="bg-blue-600 hover:bg-blue-700 flex-1" onClick={() => handleConfirmPayment(s.id)}>
+                              ✓ I've Paid
+                            </Button>
+                          </>
+                        )}
+                        {s.status === 'awaiting_payment' && isOwner && (
+                          <div className="flex-1 text-center py-2 px-4 bg-gray-100 rounded-md text-sm text-muted-foreground">
+                            ⏳ Waiting for {s.bidderName} to pay...
+                          </div>
+                        )}
+
+                        {/* FUNDED: Helper marks service delivered first */}
+                        {s.status === 'funded' && isOwner && !s.helperConfirmed && (
+                          <Button className="bg-blue-600 hover:bg-blue-700 flex-1" onClick={() => handleServiceDelivered(s.id)}>
+                            ✓ Service Delivered
+                          </Button>
+                        )}
+                        {s.status === 'funded' && isOwner && s.helperConfirmed && (
+                          <div className="flex-1 text-center py-2 px-4 bg-green-100 rounded-md text-sm text-green-700">
+                            ✓ You marked service delivered. Waiting for payer confirmation...
+                          </div>
+                        )}
+                        {s.status === 'funded' && isBidder && !s.helperConfirmed && (
+                          <div className="flex-1 text-center py-2 px-4 bg-gray-100 rounded-md text-sm text-muted-foreground">
+                            ⏳ Waiting for {s.ownerName} to complete service...
+                          </div>
+                        )}
+
+                        {/* HELPER CONFIRMED: Payer can now confirm receipt */}
+                        {s.status === 'funded' && isBidder && s.helperConfirmed && !s.payerConfirmed && (
+                          <Button className="bg-green-600 hover:bg-green-700 flex-1" onClick={() => handleServiceReceived(s.id)}>
+                            ✓ Service Received
+                          </Button>
+                        )}
+
+                        {/* RELEASED: Show completion status */}
+                        {s.status === 'released' && (
+                          <div className="flex-1 text-center py-3 px-4 bg-green-100 rounded-md text-sm text-green-700 font-medium">
+                            ✅ Transaction Complete! {isOwner ? `${formatRupiah(s.finalAmount || s.amount * 0.95)} added to your balance` : 'Payment released to helper'}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Fee Info for funded transactions */}
                       {s.status === 'funded' && (
-                        <Button className="bg-blue-600 hover:bg-blue-700" onClick={() => handleMarkCompleteLocal(s.id)}>
-                          Mark Complete
-                        </Button>
-                      )}
-                      {s.status === 'funded' && (
-                        <div className="text-xs text-muted-foreground self-center">
-                          { (s.ownerId === user?.id ? s.completedByOwner : s.completedByBidder)
-                            ? 'Your completion is recorded. Waiting for the other party.'
-                            : 'Both users must click Complete. Funds release automatically.' }
+                        <div className="mt-2 text-xs text-center text-muted-foreground bg-gray-50 p-2 rounded">
+                          💡 5% platform fee will be deducted upon release ({formatRupiah(s.amount * 0.05)})
                         </div>
                       )}
                     </div>
-                  </div>
-                ))}
+                  );
+                }
+                )}
 
                 {/* DB pending list (fallback/legacy) */}
                 {pendingPayments.length > 0 && (
@@ -1025,7 +1322,7 @@ export default function PersonalPaymentDashboard() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">
-                  {paymentStats.total_transactions > 0 
+                  {paymentStats.total_transactions > 0
                     ? Math.round((paymentStats.successful_transactions / paymentStats.total_transactions) * 100)
                     : 0}%
                 </div>
@@ -1131,8 +1428,8 @@ export default function PersonalPaymentDashboard() {
             <div className="p-6">
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-xl font-bold">Add Funds</h2>
-                <Button 
-                  variant="ghost" 
+                <Button
+                  variant="ghost"
                   onClick={() => setShowDepositModal(false)}
                 >
                   ✕
@@ -1153,8 +1450,8 @@ export default function PersonalPaymentDashboard() {
 
                 <div>
                   <Label htmlFor="payment_method">Payment Method</Label>
-                  <Select 
-                    value={depositForm.payment_method} 
+                  <Select
+                    value={depositForm.payment_method}
                     onValueChange={(value) => setDepositForm(prev => ({ ...prev, payment_method: value }))}
                   >
                     <SelectTrigger>
@@ -1208,8 +1505,8 @@ export default function PersonalPaymentDashboard() {
             <div className="p-6">
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-xl font-bold">Withdraw Funds</h2>
-                <Button 
-                  variant="ghost" 
+                <Button
+                  variant="ghost"
                   onClick={() => setShowWithdrawModal(false)}
                 >
                   ✕

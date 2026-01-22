@@ -24,6 +24,7 @@ import ActivityDetails from "./pages/ActivityDetails";
 import SimpleNegotiation from "./pages/SimpleNegotiation";
 import NegotiationPage from "./pages/NegotiationPage";
 import MultiBidderTest from "./pages/MultiBidderTest";
+import AgentDashboard from "./pages/AgentDashboard";
 
 import UniqueCodeDebugger from "./components/UniqueCodeDebugger";
 
@@ -125,6 +126,7 @@ const App = () => (
                 <UniqueCodeDebugger />
               </ProtectedRoute>
             } />
+            <Route path="/agent" element={<AgentDashboard />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

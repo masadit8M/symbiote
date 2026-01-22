@@ -56,7 +56,7 @@ export default function BookmarkList() {
 
     window.addEventListener('storage', handleStorageChange);
     window.addEventListener('bookmarksUpdated', handleBookmarksUpdated);
-    
+
     return () => {
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('bookmarksUpdated', handleBookmarksUpdated);
@@ -66,20 +66,20 @@ export default function BookmarkList() {
   const fetchBookmarks = async () => {
     try {
       setLoading(true);
-      
+
       // Get bookmarks from localStorage
       const bookmarks = JSON.parse(localStorage.getItem('user_bookmarks') || '[]');
       console.log('All bookmarks from localStorage:', bookmarks);
-      
+
       const userBookmarks = bookmarks.filter((bookmark: any) => bookmark.user_id === user?.id);
       console.log('User bookmarks:', userBookmarks);
-      
+
       const helpers = userBookmarks.filter((bookmark: any) => bookmark.type === 'helper');
       const requesters = userBookmarks.filter((bookmark: any) => bookmark.type === 'requester');
-      
+
       console.log('Helper bookmarks:', helpers);
       console.log('Requester bookmarks:', requesters);
-      
+
       setBookmarkedHelpers(helpers);
       setBookmarkedRequesters(requesters);
 
@@ -169,7 +169,7 @@ export default function BookmarkList() {
       const bookmarks = JSON.parse(localStorage.getItem('user_bookmarks') || '[]');
       const updatedBookmarks = bookmarks.filter((bookmark: any) => bookmark.id !== bookmarkId);
       localStorage.setItem('user_bookmarks', JSON.stringify(updatedBookmarks));
-      
+
       // Dispatch custom event to notify other components
       window.dispatchEvent(new CustomEvent('bookmarksUpdated'));
 
@@ -181,14 +181,14 @@ export default function BookmarkList() {
       }
 
       toast({
-        title: "Bookmark Dihapus",
-        description: "Pengguna dihapus dari bookmark Anda",
+        title: "Bookmark Removed",
+        description: "User removed from your bookmarks",
       });
     } catch (error) {
       console.error('Error removing bookmark:', error);
       toast({
         title: "Error",
-        description: "Gagal menghapus bookmark",
+        description: "Failed to remove bookmark",
         variant: "destructive",
       });
     }
@@ -206,7 +206,7 @@ export default function BookmarkList() {
     const now = new Date();
     const bookmarkDate = new Date(dateString);
     const diffInMinutes = Math.floor((now.getTime() - bookmarkDate.getTime()) / (1000 * 60));
-    
+
     if (diffInMinutes < 1) return 'Just now';
     if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
     if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)}h ago`;
@@ -217,9 +217,9 @@ export default function BookmarkList() {
     if (pricingType === "free") return "Free";
     if (pricingType === "voluntary") return "Voluntary Contributions";
     if (!pricingAmount) return "Contact for pricing";
-    
+
     const pricingTypeSuffix: Record<string, string> = {
-      hourly: '/jam',
+      hourly: '/hour',
       daily: '/hari',
       weekly: '/minggu',
       monthly: '/bulan',
@@ -228,7 +228,7 @@ export default function BookmarkList() {
       per_activity: '/aktivitas',
       fixed: '',
     };
-    
+
     const suffix = pricingTypeSuffix[pricingType || ''] || '';
     return `Rp ${pricingAmount.toLocaleString('id-ID')}${suffix}`;
   };
@@ -287,32 +287,32 @@ export default function BookmarkList() {
           ) : (
             bookmarkedHelpers.map((helper) => (
               <div key={helper.id} className="flex items-center justify-between p-3 bg-white rounded-lg border border-green-200">
-                                  <div className="flex items-center space-x-3 flex-1">
-                    <Avatar className="h-8 w-8">
-                      <AvatarImage src={helper.bookmarked_user_avatar} />
-                      <AvatarFallback className="text-xs">
-                        {helper.bookmarked_user_name.split(' ').map(n => n[0]).join('').toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center space-x-2">
-                        <p className="font-medium text-sm text-green-800 truncate">{helper.bookmarked_user_name}</p>
-                        <Badge variant="outline" className="text-xs bg-green-100 text-green-700">
-                          {helper.major}
-                        </Badge>
-                      </div>
-                      <div className="flex items-center space-x-2 text-xs text-green-600">
-                        <Clock className="h-3 w-3" />
-                        <span>{formatTimeAgo(helper.bookmarked_at)}</span>
-                        {helper.price && (
-                          <>
-                            <span>•</span>
-                            <span className="font-medium">{formatPricing(helper.price_type, helper.price)}</span>
-                          </>
-                        )}
-                      </div>
+                <div className="flex items-center space-x-3 flex-1">
+                  <Avatar className="h-8 w-8">
+                    <AvatarImage src={helper.bookmarked_user_avatar} />
+                    <AvatarFallback className="text-xs">
+                      {helper.bookmarked_user_name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center space-x-2">
+                      <p className="font-medium text-sm text-green-800 truncate">{helper.bookmarked_user_name}</p>
+                      <Badge variant="outline" className="text-xs bg-green-100 text-green-700">
+                        {helper.major}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center space-x-2 text-xs text-green-600">
+                      <Clock className="h-3 w-3" />
+                      <span>{formatTimeAgo(helper.bookmarked_at)}</span>
+                      {helper.price && (
+                        <>
+                          <span>•</span>
+                          <span className="font-medium">{formatPricing(helper.price_type, helper.price)}</span>
+                        </>
+                      )}
                     </div>
                   </div>
+                </div>
                 <div className="flex items-center space-x-1">
                   <Button
                     size="sm"
@@ -359,32 +359,32 @@ export default function BookmarkList() {
           ) : (
             bookmarkedRequesters.map((requester) => (
               <div key={requester.id} className="flex items-center justify-between p-3 bg-white rounded-lg border border-orange-200">
-                                  <div className="flex items-center space-x-3 flex-1">
-                    <Avatar className="h-8 w-8">
-                      <AvatarImage src={requester.bookmarked_user_avatar} />
-                      <AvatarFallback className="text-xs">
-                        {requester.bookmarked_user_name.split(' ').map(n => n[0]).join('').toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center space-x-2">
-                        <p className="font-medium text-sm text-orange-800 truncate">{requester.bookmarked_user_name}</p>
-                        <Badge variant="outline" className="text-xs bg-orange-100 text-orange-700">
-                          {requester.major}
-                        </Badge>
-                      </div>
-                      <div className="flex items-center space-x-2 text-xs text-orange-600">
-                        <Clock className="h-3 w-3" />
-                        <span>{formatTimeAgo(requester.bookmarked_at)}</span>
-                        {requester.price && (
-                          <>
-                            <span>•</span>
-                            <span className="font-medium">{formatPricing(requester.price_type, requester.price)}</span>
-                          </>
-                        )}
-                      </div>
+                <div className="flex items-center space-x-3 flex-1">
+                  <Avatar className="h-8 w-8">
+                    <AvatarImage src={requester.bookmarked_user_avatar} />
+                    <AvatarFallback className="text-xs">
+                      {requester.bookmarked_user_name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center space-x-2">
+                      <p className="font-medium text-sm text-orange-800 truncate">{requester.bookmarked_user_name}</p>
+                      <Badge variant="outline" className="text-xs bg-orange-100 text-orange-700">
+                        {requester.major}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center space-x-2 text-xs text-orange-600">
+                      <Clock className="h-3 w-3" />
+                      <span>{formatTimeAgo(requester.bookmarked_at)}</span>
+                      {requester.price && (
+                        <>
+                          <span>•</span>
+                          <span className="font-medium">{formatPricing(requester.price_type, requester.price)}</span>
+                        </>
+                      )}
                     </div>
                   </div>
+                </div>
                 <div className="flex items-center space-x-1">
                   <Button
                     size="sm"

@@ -2,11 +2,8 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 
-const SUPABASE_URL = "https://eaeclnkjwkktfjqewmfx.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVhZWNsbmtqd2trdGZqcWV3bWZ4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTI1NzU4ODcsImV4cCI6MjA2ODE1MTg4N30.7Y5Z8CmPevLvcMqFHZ5Ej1C3E5Jr1k9VJSKrQB7hXzE";
-
-// Import the supabase client like this:
-// import { supabase } from "@/integrations/supabase/client";
+const SUPABASE_URL = "https://yoypporcaweqdfnaneyn.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlveXBwb3JjYXdlcWRmbmFuZXluIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY0ODQzMzQsImV4cCI6MjA4MjA2MDMzNH0.ip71fx0bRj8nCuJ-UxKHXPnAynL7F_RYQBWuJrv9ISw";
 
 export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {

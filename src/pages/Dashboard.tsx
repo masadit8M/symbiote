@@ -92,7 +92,7 @@ const Dashboard = () => {
             <div className="hidden md:block cursor-pointer hover:bg-muted/50 p-2 rounded-md transition-colors" onClick={() => navigate("/profile")}>
               <p className="font-medium">{profile?.full_name || user?.user_metadata?.full_name || "User"}</p>
               <p className="text-sm text-muted-foreground">{user?.email}</p>
-              <p className="text-xs text-orange-600">Lengkapi Profil Anda</p>
+              <p className="text-xs text-orange-600">Complete your profile</p>
             </div>
 
             <div className="relative cursor-pointer hover:bg-muted/50 p-2 rounded-md transition-colors" onClick={() => navigate("/messages")}>
@@ -101,7 +101,7 @@ const Dashboard = () => {
             </div>
             <Button variant="outline" size="sm" onClick={handleSignOut}>
               <LogOut className="h-4 w-4 mr-2" />
-              Keluar
+              Sign Out
             </Button>
           </div>
         </div>
@@ -111,10 +111,10 @@ const Dashboard = () => {
         {/* Welcome Section */}
         <div className="mb-8 text-center">
           <h2 className="text-3xl font-bold mb-2">
-            Selamat datang kembali, {(profile?.full_name || user?.user_metadata?.full_name)?.split(" ")[0] || "kamu"}!
+            Welcome back, {(profile?.full_name || user?.user_metadata?.full_name)?.split(" ")[0] || "you"}!
           </h2>
           <p className="text-muted-foreground">
-            Siap untuk menawarkan bantuan atau mencari seseorang yang dapat membantu Anda?
+            Ready to offer help or find someone who can help you?
           </p>
         </div>
 
@@ -137,7 +137,7 @@ const Dashboard = () => {
               className="flex items-center"
             >
               <BookOpen className="h-4 w-4 mr-2" />
-              Bimbingan Tugas
+              Assignment Mentoring
             </Button>
             <Button
               variant={activeFeature === 'activities' ? 'default' : 'outline'}
@@ -145,7 +145,7 @@ const Dashboard = () => {
               className="flex items-center"
             >
               <Users className="h-4 w-4 mr-2" />
-              Aktivitas Kelompok
+              Group Activities
             </Button>
             <Button
               variant={activeFeature === 'payments' ? 'default' : 'outline'}
@@ -200,21 +200,21 @@ const Dashboard = () => {
             <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
               <div className="p-6">
                 <div className="flex justify-between items-center mb-6">
-                  <h2 className="text-2xl font-bold">Atur Profil Anda</h2>
-                  <Button 
-                    variant="ghost" 
+                  <h2 className="text-2xl font-bold">Set Up Your Profile</h2>
+                  <Button
+                    variant="ghost"
                     onClick={() => setShowSetup(false)}
                     className="text-gray-500 hover:text-gray-700"
                   >
                     ✕
                   </Button>
                 </div>
-                <HelperRequesterSetup 
+                <HelperRequesterSetup
                   onComplete={() => {
                     setShowSetup(false);
                     // Refresh the profile data
                     refreshProfile();
-                  }} 
+                  }}
                 />
               </div>
             </div>

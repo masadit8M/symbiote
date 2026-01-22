@@ -8,12 +8,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { 
-  BookOpen, 
-  Clock, 
-  MapPin, 
-  DollarSign, 
-  User, 
+import {
+  BookOpen,
+  Clock,
+  MapPin,
+  DollarSign,
+  User,
   Calendar,
   FileText,
   Star,
@@ -61,7 +61,7 @@ export default function AssignmentMentoring() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedSubject, setSelectedSubject] = useState("all");
   const [selectedType, setSelectedType] = useState<"all" | "request" | "offer">("all");
-  
+
   // Form state
   const [formData, setFormData] = useState({
     title: '',
@@ -75,30 +75,62 @@ export default function AssignmentMentoring() {
     type: 'request' as 'request' | 'offer'
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Indonesian School/College Subjects organized by category
+  const subjectCategories = {
+    "High School (SMA/SMK)": [
+      "Mathematics", "Physics", "Chemistry", "Biology", "Indonesian Language",
+      "English", "Geography", "Economics", "Sociology", "History",
+      "Civics (PKn)", "Religious Studies", "Arts & Culture", "Physical Education",
+      "Accounting", "Computer Science (TIK)"
+    ],
+    "College - Science & Engineering": [
+      "Calculus", "Linear Algebra", "Statistics", "Discrete Mathematics",
+      "Programming", "Data Structures", "Algorithms", "Database Systems",
+      "Computer Networks", "Artificial Intelligence", "Machine Learning",
+      "Civil Engineering", "Electrical Engineering", "Mechanical Engineering",
+      "Chemical Engineering", "Structural Analysis", "Thermodynamics"
+    ],
+    "College - Social & Humanities": [
+      "Microeconomics", "Macroeconomics", "Management", "Marketing",
+      "Accounting", "Finance", "Business Law", "Psychology",
+      "Sociology", "Political Science", "International Relations",
+      "Communication Studies", "Philosophy", "Literature", "Anthropology"
+    ],
+    "College - Health & Medicine": [
+      "Anatomy", "Physiology", "Biochemistry", "Pharmacology",
+      "Pathology", "Nursing", "Public Health", "Nutrition",
+      "Medical Ethics", "Clinical Practice"
+    ],
+    "Languages": [
+      "English", "Indonesian (Bahasa)", "Japanese", "Mandarin",
+      "Korean", "German", "French", "Arabic"
+    ],
+    "Other": [
+      "Thesis/Skripsi", "Research Methods", "Academic Writing",
+      "Presentation Skills", "Project Management"
+    ]
+  };
 
-  const subjects = [
-    "Mathematics", "Physics", "Chemistry", "Biology", "Computer Science",
-    "Engineering", "Economics", "Psychology", "History", "Literature",
-    "Languages", "Art", "Music", "Business", "Statistics", "Programming"
-  ];
+  // Flatten subjects for dropdown
+  const subjects = Object.values(subjectCategories).flat();
 
   const difficulties = [
-    { value: 'easy', label: 'Mudah', color: 'bg-green-100 text-green-800' },
-    { value: 'medium', label: 'Sedang', color: 'bg-yellow-100 text-yellow-800' },
-    { value: 'hard', label: 'Sulit', color: 'bg-red-100 text-red-800' }
+    { value: 'easy', label: 'Easy', color: 'bg-green-100 text-green-800' },
+    { value: 'medium', label: 'Medium', color: 'bg-yellow-100 text-yellow-800' },
+    { value: 'hard', label: 'Hard', color: 'bg-red-100 text-red-800' }
   ];
 
   const pricingTypes = [
-    { value: "free", label: "Gratis", icon: Gift, suffix: "" },
-    { value: "hourly", label: "Per Jam", icon: Clock, suffix: "/jam" },
-    { value: "daily", label: "Per Hari", icon: Calendar, suffix: "/hari" },
-    { value: "weekly", label: "Per Minggu", icon: Calendar, suffix: "/minggu" },
-    { value: "monthly", label: "Per Bulan", icon: Calendar, suffix: "/bulan" },
-    { value: "per_event", label: "Per Acara", icon: Calendar, suffix: "/acara" },
-    { value: "per_session", label: "Per Sesi", icon: Clock, suffix: "/sesi" },
-    { value: "per_activity", label: "Per Aktivitas", icon: Activity, suffix: "/aktivitas" },
-    { value: "voluntary", label: "Kontribusi Sukarela", icon: Heart, suffix: "" },
-    { value: "fixed", label: "Harga Tetap", icon: DollarSign, suffix: "" },
+    { value: "free", label: "Free", icon: Gift, suffix: "" },
+    { value: "hourly", label: "Per Hour", icon: Clock, suffix: "/hour" },
+    { value: "daily", label: "Per Day", icon: Calendar, suffix: "/day" },
+    { value: "weekly", label: "Per Week", icon: Calendar, suffix: "/week" },
+    { value: "monthly", label: "Per Month", icon: Calendar, suffix: "/month" },
+    { value: "per_event", label: "Per Event", icon: Calendar, suffix: "/event" },
+    { value: "per_session", label: "Per Session", icon: Clock, suffix: "/session" },
+    { value: "per_activity", label: "Per Activity", icon: Activity, suffix: "/activity" },
+    { value: "voluntary", label: "Voluntary Contribution", icon: Heart, suffix: "" },
+    { value: "fixed", label: "Fixed Price", icon: DollarSign, suffix: "" },
   ];
 
   useEffect(() => {
@@ -108,23 +140,29 @@ export default function AssignmentMentoring() {
   const fetchAssignments = async () => {
     try {
       setLoading(true);
-      
+
       // Get assignments from Supabase
       const { data, error } = await supabase
         .from('assignment_posts')
         .select('*')
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
+      // If table doesn't exist or other error, just use empty array silently
+      if (error) {
+        console.warn('Assignment posts table may not exist yet:', error.message);
+        setAssignments([]);
+        setLoading(false);
+        return;
+      }
 
       // Mark posts as user's own posts
       if (user) {
-        setAssignments(data.map((post: AssignmentPost) => ({
+        setAssignments((data || []).map((post: AssignmentPost) => ({
           ...post,
           is_my_post: String(post.user_id) === String(user.id)
         })));
       } else {
-        setAssignments(data.map((post: AssignmentPost) => ({
+        setAssignments((data || []).map((post: AssignmentPost) => ({
           ...post,
           is_my_post: false
         })));
@@ -132,11 +170,8 @@ export default function AssignmentMentoring() {
 
     } catch (error) {
       console.error('Error fetching assignments:', error);
-      toast({
-        title: "Error",
-        description: "Gagal memuat tugas",
-        variant: "destructive",
-      });
+      // Silently fail - just show empty state
+      setAssignments([]);
     } finally {
       setLoading(false);
     }
@@ -148,7 +183,7 @@ export default function AssignmentMentoring() {
 
   const formatPricing = (type: string, amount: string) => {
     const typeObj = pricingTypes.find(t => t.value === type);
-    if (!amount || type === 'free' || type === 'voluntary') return "Hubungi untuk harga";
+    if (!amount || type === 'free' || type === 'voluntary') return "Contact for price";
     return `${formatRupiah(parseFloat(amount))}${typeObj ? typeObj.suffix : ''}`;
   };
 
@@ -156,7 +191,7 @@ export default function AssignmentMentoring() {
     const now = new Date();
     const postDate = new Date(dateString);
     const diffInMinutes = Math.floor((now.getTime() - postDate.getTime()) / (1000 * 60));
-    
+
     if (diffInMinutes < 1) return 'Just now';
     if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
     if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)}h ago`;
@@ -167,7 +202,7 @@ export default function AssignmentMentoring() {
     const deadlineDate = new Date(deadline);
     const now = new Date();
     const diffInDays = Math.floor((deadlineDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-    
+
     if (diffInDays < 0) return 'Expired';
     if (diffInDays === 0) return 'Due today';
     if (diffInDays === 1) return 'Due tomorrow';
@@ -181,8 +216,8 @@ export default function AssignmentMentoring() {
 
   const filteredAssignments = assignments.filter(assignment => {
     // Search filter
-    if (searchTerm && !assignment.title.toLowerCase().includes(searchTerm.toLowerCase()) && 
-        !assignment.description.toLowerCase().includes(searchTerm.toLowerCase())) {
+    if (searchTerm && !assignment.title.toLowerCase().includes(searchTerm.toLowerCase()) &&
+      !assignment.description.toLowerCase().includes(searchTerm.toLowerCase())) {
       return false;
     }
 
@@ -237,7 +272,7 @@ export default function AssignmentMentoring() {
       return;
     }
     // Send a private message before navigating
-    const content = `Saya tertarik membantu tugas Anda: ${assignment.title}`;
+    const content = `I'm interested in helping with your task: ${assignment.title}`;
     const { error } = await supabase.from('private_messages').insert([
       {
         sender_id: user.id,
@@ -249,7 +284,7 @@ export default function AssignmentMentoring() {
     ]);
     if (error) {
       toast({
-        title: "Gagal mengirim pesan",
+        title: "Failed to send message",
         description: error.message,
         variant: "destructive",
       });
@@ -260,7 +295,7 @@ export default function AssignmentMentoring() {
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!user) {
       toast({
         title: "Authentication Required",
@@ -273,8 +308,8 @@ export default function AssignmentMentoring() {
     // Validation
     if (!formData.title.trim()) {
       toast({
-        title: "Error Validasi",
-        description: "Silakan masukkan judul untuk postingan Anda",
+        title: "Validation Error",
+        description: "Please enter a title for your post",
         variant: "destructive",
       });
       return;
@@ -282,8 +317,8 @@ export default function AssignmentMentoring() {
 
     if (!formData.description.trim()) {
       toast({
-        title: "Error Validasi",
-        description: "Silakan jelaskan apa yang Anda butuhkan atau tawarkan",
+        title: "Validation Error",
+        description: "Please describe what you need or offer",
         variant: "destructive",
       });
       return;
@@ -291,8 +326,8 @@ export default function AssignmentMentoring() {
 
     if (!formData.subject) {
       toast({
-        title: "Error Validasi",
-        description: "Silakan pilih mata pelajaran",
+        title: "Validation Error",
+        description: "Please select a subject",
         variant: "destructive",
       });
       return;
@@ -300,8 +335,8 @@ export default function AssignmentMentoring() {
 
     if (formData.pricing_type !== 'free' && formData.pricing_type !== 'voluntary' && (!formData.budget || parseFloat(formData.budget) <= 0)) {
       toast({
-        title: "Error Validasi",
-        description: "Silakan masukkan jumlah anggaran yang valid",
+        title: "Validation Error",
+        description: "Please enter a valid budget amount",
         variant: "destructive",
       });
       return;
@@ -309,8 +344,8 @@ export default function AssignmentMentoring() {
 
     if (!formData.deadline) {
       toast({
-        title: "Error Validasi",
-        description: "Silakan tentukan batas waktu",
+        title: "Validation Error",
+        description: "Please set a deadline",
         variant: "destructive",
       });
       return;
@@ -318,8 +353,8 @@ export default function AssignmentMentoring() {
 
     if (!formData.location.trim()) {
       toast({
-        title: "Error Validasi",
-        description: "Silakan masukkan lokasi Anda",
+        title: "Validation Error",
+        description: "Please enter your location",
         variant: "destructive",
       });
       return;
@@ -353,7 +388,7 @@ export default function AssignmentMentoring() {
         console.error('Supabase error:', insertError);
         throw insertError;
       }
-      // Create timeline post
+      // Create timeline post with source for fee calculation
       const timelinePost = {
         type: formData.type === 'request' ? 'assignment_posted' : 'helper_available',
         user_id: user.id,
@@ -367,7 +402,9 @@ export default function AssignmentMentoring() {
         created_at: new Date().toISOString(),
         likes: 0,
         comments: 0,
-        bids: 0
+        bids: 0,
+        // Mark as assignment_mentoring for 2.5% student fee (vs 5% for helper_requester)
+        source: 'assignment_mentoring'
       };
       await supabase.from('timeline_posts').insert([timelinePost]);
       // Refresh assignments
@@ -386,14 +423,14 @@ export default function AssignmentMentoring() {
       });
       setShowCreateForm(false);
       toast({
-        title: "Postingan Berhasil Dibuat",
-        description: `${formData.type === 'request' ? 'Permintaan' : 'Penawaran helper'} Anda telah diposting dan akan muncul di feed timeline`,
+        title: "Post Created Successfully",
+        description: `Your ${formData.type === 'request' ? 'request' : 'helper offer'} has been posted and will appear in the timeline feed`,
       });
     } catch (error) {
       console.error('Error creating assignment post:', error);
       toast({
         title: "Error",
-        description: error?.message || "Gagal membuat postingan. Silakan coba lagi.",
+        description: error?.message || "Failed to create post. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -413,14 +450,14 @@ export default function AssignmentMentoring() {
       <div className="space-y-4">
         <div className="text-center py-8">
           <BookOpen className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-          <p>Memuat tugas...</p>
+          <p>Loading tasks...</p>
         </div>
       </div>
     );
   }
 
 
-  
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -428,18 +465,18 @@ export default function AssignmentMentoring() {
         <div>
           <h2 className="text-2xl font-bold flex items-center">
             <BookOpen className="h-6 w-6 mr-2 text-blue-600" />
-            Bimbingan Tugas
+            Assignment Mentoring
           </h2>
           <p className="text-muted-foreground">
-            Temukan pembantu untuk tugas Anda atau tawarkan keahlian Anda sebagai pembantu untuk mendapatkan uang
+            Find helpers for your assignments or offer your expertise as a helper to earn money
           </p>
           <p className="text-sm text-muted-foreground mt-1">
-            Menampilkan {filteredAssignments.length} dari {totalInActiveTab} postingan
+            Showing {filteredAssignments.length} of {totalInActiveTab} posts
           </p>
         </div>
         <Button onClick={() => setShowCreateForm(true)} className="flex items-center">
           <Plus className="h-4 w-4 mr-2" />
-          Buat Postingan
+          Create Post
         </Button>
       </div>
 
@@ -448,24 +485,24 @@ export default function AssignmentMentoring() {
         <CardContent className="pt-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="md:col-span-2">
-              <Label>Cari Tugas</Label>
+              <Label>Search Tasks</Label>
               <div className="flex items-center space-x-2 mt-1">
                 <Search className="h-4 w-4 text-gray-400" />
                 <Input
-                  placeholder="Cari berdasarkan judul atau deskripsi..."
+                  placeholder="Search by title or description..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
             </div>
             <div>
-              <Label>Mata Pelajaran</Label>
+              <Label>Subject</Label>
               <Select value={selectedSubject} onValueChange={setSelectedSubject}>
                 <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Semua mata pelajaran" />
+                  <SelectValue placeholder="All subjects" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Semua mata pelajaran</SelectItem>
+                  <SelectItem value="all">All subjects</SelectItem>
                   {subjects.map((subject) => (
                     <SelectItem key={subject} value={subject}>
                       {subject}
@@ -475,15 +512,15 @@ export default function AssignmentMentoring() {
               </Select>
             </div>
             <div>
-              <Label>Jenis</Label>
+              <Label>Type</Label>
               <Select value={selectedType} onValueChange={(value: any) => setSelectedType(value)}>
                 <SelectTrigger className="mt-1">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Semua jenis</SelectItem>
-                  <SelectItem value="request">Permintaan</SelectItem>
-                  <SelectItem value="offer">Penawaran</SelectItem>
+                  <SelectItem value="all">All types</SelectItem>
+                  <SelectItem value="request">Request</SelectItem>
+                  <SelectItem value="offer">Offer</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -523,7 +560,7 @@ export default function AssignmentMentoring() {
                         <div className="flex items-center space-x-2">
                           <h3 className="font-semibold">{assignment.title}</h3>
                           {assignment.is_my_post && (
-                            <Badge variant="outline" className="text-xs">Anda</Badge>
+                            <Badge variant="outline" className="text-xs">You</Badge>
                           )}
                         </div>
                         <div className="flex items-center space-x-2 text-sm text-muted-foreground">
@@ -539,14 +576,14 @@ export default function AssignmentMentoring() {
                         {assignment.difficulty}
                       </Badge>
                       <Badge variant="secondary">
-                        {assignment.bids_count} tawaran
+                        {assignment.bids_count} offers
                       </Badge>
                     </div>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <p className="text-sm">{assignment.description}</p>
-                  
+
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                     <div className="flex items-center space-x-2">
                       <BookOpen className="h-4 w-4 text-muted-foreground" />
@@ -578,7 +615,7 @@ export default function AssignmentMentoring() {
                             className="bg-blue-600 hover:bg-blue-700"
                           >
                             <MessageCircle className="h-4 w-4 mr-1" />
-                            Hubungi
+                            Contact
                           </Button>
                         </>
                       )}
@@ -609,7 +646,7 @@ export default function AssignmentMentoring() {
                       <div className="flex items-center space-x-2">
                         <h3 className="font-semibold">{assignment.title}</h3>
                         {assignment.is_my_post && (
-                          <Badge variant="outline" className="text-xs">Anda</Badge>
+                          <Badge variant="outline" className="text-xs">You</Badge>
                         )}
                       </div>
                       <div className="flex items-center space-x-2 text-sm text-muted-foreground">
@@ -630,7 +667,7 @@ export default function AssignmentMentoring() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-sm">{assignment.description}</p>
-                
+
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                   <div className="flex items-center space-x-2">
                     <BookOpen className="h-4 w-4 text-muted-foreground" />
@@ -642,7 +679,7 @@ export default function AssignmentMentoring() {
                   </div>
                   <div className="flex items-center space-x-2">
                     <Calendar className="h-4 w-4 text-muted-foreground" />
-                    <span>Tersedia hingga {formatDeadline(assignment.deadline)}</span>
+                    <span>Available until {formatDeadline(assignment.deadline)}</span>
                   </div>
                   <div className="flex items-center space-x-2">
                     <MapPin className="h-4 w-4 text-muted-foreground" />
@@ -659,7 +696,7 @@ export default function AssignmentMentoring() {
                         className="bg-blue-600 hover:bg-blue-700"
                       >
                         <MessageCircle className="h-4 w-4 mr-1" />
-                        Hubungi Helper
+                        Contact Helper
                       </Button>
                     )}
                   </div>
@@ -677,16 +714,15 @@ export default function AssignmentMentoring() {
         <div className="text-center py-8">
           <BookOpen className="h-12 w-12 text-gray-400 mx-auto mb-4" />
           <p className="text-muted-foreground">
-            {activeTab === "requests" 
-              ? "Tidak ada postingan requester ditemukan. Jadilah yang pertama meminta bantuan!"
-              : "Tidak ada postingan helper ditemukan. Jadilah yang pertama menawarkan keahlian Anda!"
-            }
+            {activeTab === "requests"
+              ? "No requester posts found. Be the first to ask for help!"
+              : "No helper posts found. Be the first to offer your expertise!"}
           </p>
-          <Button 
+          <Button
             onClick={() => setShowCreateForm(true)}
             className="mt-4"
           >
-            Buat {activeTab === "requests" ? "Permintaan" : "Postingan Helper"}
+            Create {activeTab === "requests" ? "Request" : "Helper Post"}
           </Button>
         </div>
       )}
@@ -697,9 +733,9 @@ export default function AssignmentMentoring() {
           <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
             <div className="p-6">
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-xl font-bold">Buat Postingan Tugas</h2>
-                <Button 
-                  variant="ghost" 
+                <h2 className="text-xl font-bold">Create Assignment Post</h2>
+                <Button
+                  variant="ghost"
                   onClick={() => setShowCreateForm(false)}
                   disabled={isSubmitting}
                 >
@@ -710,7 +746,7 @@ export default function AssignmentMentoring() {
               <form onSubmit={handleFormSubmit} className="space-y-6">
                 {/* Post Type Selection */}
                 <div>
-                  <Label className="text-base font-medium">Jenis Postingan</Label>
+                  <Label className="text-base font-medium">Post Type</Label>
                   <div className="flex space-x-4 mt-2">
                     <div className="flex items-center space-x-2">
                       <input
@@ -724,7 +760,7 @@ export default function AssignmentMentoring() {
                       />
                       <Label htmlFor="type-request" className="flex items-center">
                         <FileText className="h-4 w-4 mr-2 text-orange-600" />
-                        Minta Bantuan
+                        Request Help
                       </Label>
                     </div>
                     <div className="flex items-center space-x-2">
@@ -739,7 +775,7 @@ export default function AssignmentMentoring() {
                       />
                       <Label htmlFor="type-offer" className="flex items-center">
                         <Star className="h-4 w-4 mr-2 text-green-600" />
-                        Tawarkan Bantuan
+                        Offer Help
                       </Label>
                     </div>
                   </div>
@@ -747,10 +783,10 @@ export default function AssignmentMentoring() {
 
                 {/* Title */}
                 <div>
-                  <Label htmlFor="title">Judul *</Label>
+                  <Label htmlFor="title">Title *</Label>
                   <Input
                     id="title"
-                    placeholder={formData.type === 'request' ? "contoh: Butuh Bantuan Tugas Kalkulus II" : "contoh: Menawarkan Bantuan Pemrograman"}
+                    placeholder={formData.type === 'request' ? "e.g.: Need Help with Calculus II Assignment" : "e.g.: Offering Programming Help"}
                     value={formData.title}
                     onChange={(e) => handleInputChange('title', e.target.value)}
                     className="mt-1"
@@ -760,12 +796,12 @@ export default function AssignmentMentoring() {
 
                 {/* Description */}
                 <div>
-                  <Label htmlFor="description">Deskripsi *</Label>
+                  <Label htmlFor="description">Description *</Label>
                   <Textarea
                     id="description"
-                    placeholder={formData.type === 'request' 
-                      ? "Jelaskan tugas Anda, apa yang Anda butuhkan bantuannya, dan persyaratan khusus..."
-                      : "Jelaskan keahlian, pengalaman, dan jenis bantuan yang dapat Anda berikan..."
+                    placeholder={formData.type === 'request'
+                      ? "Describe your task, what help you need, and any specific requirements..."
+                      : "Describe your expertise, experience, and the kind of help you can provide..."
                     }
                     value={formData.description}
                     onChange={(e) => handleInputChange('description', e.target.value)}
@@ -778,10 +814,10 @@ export default function AssignmentMentoring() {
                 {/* Subject and Difficulty */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <Label htmlFor="subject">Mata Pelajaran *</Label>
+                    <Label htmlFor="subject">Subject *</Label>
                     <Select value={formData.subject} onValueChange={(value) => handleInputChange('subject', value)}>
                       <SelectTrigger className="mt-1">
-                        <SelectValue placeholder="Pilih mata pelajaran" />
+                        <SelectValue placeholder="Select a subject" />
                       </SelectTrigger>
                       <SelectContent>
                         {subjects.map((subject) => (
@@ -794,7 +830,7 @@ export default function AssignmentMentoring() {
                   </div>
 
                   <div>
-                    <Label htmlFor="difficulty">Tingkat Kesulitan</Label>
+                    <Label htmlFor="difficulty">Difficulty Level</Label>
                     <Select value={formData.difficulty} onValueChange={(value: any) => handleInputChange('difficulty', value)}>
                       <SelectTrigger className="mt-1">
                         <SelectValue />
@@ -813,7 +849,7 @@ export default function AssignmentMentoring() {
                 {/* Pricing Type and Budget */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
-                    <Label>Jenis Harga</Label>
+                    <Label>Price Type</Label>
                     <Select value={formData.pricing_type} onValueChange={(value: any) => handleInputChange('pricing_type', value)}>
                       <SelectTrigger className="mt-1">
                         <SelectValue />
@@ -833,7 +869,7 @@ export default function AssignmentMentoring() {
 
                   {formData.pricing_type !== 'free' && formData.pricing_type !== 'voluntary' && (
                     <div>
-                      <Label htmlFor="budget">{formData.type === 'request' ? 'Anggaran' : 'Tarif'} *</Label>
+                      <Label htmlFor="budget">{formData.type === 'request' ? 'Budget' : 'Rate'} *</Label>
                       <div className="flex items-center space-x-2 mt-1">
                         <span className="text-sm text-muted-foreground">Rp</span>
                         <Input
@@ -850,7 +886,7 @@ export default function AssignmentMentoring() {
 
                   <div>
                     <Label htmlFor="deadline">
-                      {formData.type === 'request' ? 'Batas Waktu' : 'Tersedia Hingga'} *
+                      {formData.type === 'request' ? 'Deadline' : 'Available Until'} *
                     </Label>
                     <Input
                       id="deadline"
@@ -868,17 +904,16 @@ export default function AssignmentMentoring() {
                   <LocationSearch
                     value={formData.location}
                     onChange={(value) => handleInputChange('location', value)}
-                    placeholder="Cari kota atau kabupaten Anda..."
-                    label="Lokasi *"
+                    placeholder="Search your city or district..."
+                    label="Location *"
                   />
                 </div>
 
                 {/* Preview */}
                 {formData.title && formData.description && (
-                  <div className={`p-4 rounded-lg ${
-                    formData.type === 'request' ? 'bg-orange-50 border-orange-200' : 'bg-green-50 border-green-200'
-                  }`}>
-                    <h4 className="font-medium mb-2">Pratinjau</h4>
+                  <div className={`p-4 rounded-lg ${formData.type === 'request' ? 'bg-orange-50 border-orange-200' : 'bg-green-50 border-green-200'
+                    }`}>
+                    <h4 className="font-medium mb-2">Preview</h4>
                     <p className="text-sm font-medium">{formData.title}</p>
                     <p className="text-sm text-muted-foreground mt-1">{formData.description}</p>
                     <div className="flex items-center space-x-4 mt-2 text-xs text-muted-foreground">
@@ -899,14 +934,14 @@ export default function AssignmentMentoring() {
                     onClick={() => setShowCreateForm(false)}
                     disabled={isSubmitting}
                   >
-                    Batal
+                    Cancel
                   </Button>
                   <Button
                     type="submit"
                     disabled={isSubmitting}
                     className="bg-blue-600 hover:bg-blue-700"
                   >
-                    {isSubmitting ? "Membuat..." : `Buat ${formData.type === 'request' ? 'Permintaan' : 'Postingan Helper'}`}
+                    {isSubmitting ? "Creating..." : `Create ${formData.type === 'request' ? 'Request' : 'Helper Post'}`}
                   </Button>
                 </div>
               </form>

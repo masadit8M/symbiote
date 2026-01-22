@@ -29,6 +29,8 @@ interface ProfileData {
   age: number | null;
   gender: 'male' | 'female' | 'non_binary' | 'prefer_not_to_say' | null;
   avatar_url: string | null;
+  pricing_type: string | null;
+  pricing_amount: number | null;
 }
 
 const Profile = () => {
@@ -52,6 +54,8 @@ const Profile = () => {
     age: null,
     gender: null,
     avatar_url: null,
+    pricing_type: null,
+    pricing_amount: null,
   });
 
   useEffect(() => {
@@ -87,6 +91,8 @@ const Profile = () => {
           age: data.age,
           gender: data.gender,
           avatar_url: data.avatar_url || null,
+          pricing_type: data.pricing_type || null,
+          pricing_amount: data.pricing_amount || null,
         });
       }
     } catch (error) {
@@ -150,7 +156,7 @@ const Profile = () => {
         });
         return;
       }
-      
+
       if (file.size > 5 * 1024 * 1024) { // 5MB limit
         toast({
           title: "Error",
@@ -240,10 +246,10 @@ const Profile = () => {
         title: "Success",
         description: "Profile updated successfully!",
       });
-      
+
       // Refresh the global profile data
       refreshProfile();
-      
+
       console.log('Profile saved - refreshing global data');
       console.log('Saved profile data:', {
         user_id: user.id,
@@ -253,7 +259,7 @@ const Profile = () => {
         location_address: profile.location_address,
         bio: profile.bio
       });
-      
+
       navigate("/dashboard");
     } catch (error) {
       console.error('Error saving profile:', error);
@@ -334,7 +340,7 @@ const Profile = () => {
                   </div>
                 )}
               </div>
-              
+
               <div className="text-center">
                 <Label className="text-base font-medium">Profile Picture *</Label>
                 <p className="text-sm text-muted-foreground mt-1">
@@ -354,7 +360,7 @@ const Profile = () => {
                   <Upload className="h-4 w-4" />
                   {uploading ? "Uploading..." : "Upload Photo"}
                 </Button>
-                
+
                 <Button
                   type="button"
                   variant="outline"
@@ -402,9 +408,9 @@ const Profile = () => {
                   id="age"
                   type="number"
                   value={profile.age || ""}
-                  onChange={(e) => setProfile(prev => ({ 
-                    ...prev, 
-                    age: e.target.value ? parseInt(e.target.value) : null 
+                  onChange={(e) => setProfile(prev => ({
+                    ...prev,
+                    age: e.target.value ? parseInt(e.target.value) : null
                   }))}
                   placeholder="Enter your age"
                   className={!profile.age ? "border-red-500" : ""}
@@ -417,7 +423,7 @@ const Profile = () => {
 
             <div>
               <Label htmlFor="gender">Gender/Jenis Kelamin *</Label>
-              <Select value={profile.gender || ""} onValueChange={(value: 'male' | 'female' | 'non_binary' | 'prefer_not_to_say' | '') => 
+              <Select value={profile.gender || ""} onValueChange={(value: 'male' | 'female' | 'non_binary' | 'prefer_not_to_say' | '') =>
                 setProfile(prev => ({ ...prev, gender: value || null }))
               }>
                 <SelectTrigger className={!profile.gender ? "border-red-500" : ""}>
@@ -477,7 +483,7 @@ const Profile = () => {
                     <Plus className="h-4 w-4" />
                   </Button>
                 </div>
-                
+
                 {profile.expertise_areas.length > 0 && (
                   <div className="flex flex-wrap gap-2">
                     {profile.expertise_areas.map((expertise) => (
@@ -496,6 +502,65 @@ const Profile = () => {
                 )}
               </div>
             </div>
+          </CardContent>
+        </Card>
+
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle>Helper Settings</CardTitle>
+            <CardDescription>
+              Configure how you want to offer help to others. Setting a price makes you discoverable as a Helper.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div>
+              <Label htmlFor="pricing_type">Pricing Model</Label>
+              <Select
+                value={profile.pricing_type || "free"}
+                onValueChange={(value) => setProfile(prev => ({
+                  ...prev,
+                  pricing_type: value === "none" ? null : value,
+                  pricing_amount: value === "free" || value === "voluntary" || value === "none" ? null : prev.pricing_amount
+                }))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select how you want to charge" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Not offering help (Student only)</SelectItem>
+                  <SelectItem value="free">Free (Volunteer)</SelectItem>
+                  <SelectItem value="hourly">Hourly Rate</SelectItem>
+                  <SelectItem value="fixed">Fixed Price</SelectItem>
+                  <SelectItem value="per_session">Per Session</SelectItem>
+                  <SelectItem value="voluntary">Voluntary Contribution</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {(profile.pricing_type === 'hourly' ||
+              profile.pricing_type === 'fixed' ||
+              profile.pricing_type === 'per_session') && (
+                <div>
+                  <Label htmlFor="pricing_amount">Amount (IDR)</Label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-2.5 text-muted-foreground">Rp</span>
+                    <Input
+                      id="pricing_amount"
+                      type="number"
+                      value={profile.pricing_amount || ""}
+                      onChange={(e) => setProfile(prev => ({
+                        ...prev,
+                        pricing_amount: e.target.value ? parseInt(e.target.value) : null
+                      }))}
+                      className="pl-10"
+                      placeholder="25000"
+                    />
+                  </div>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Platform fee (5%) will be deducted from this amount.
+                  </p>
+                </div>
+              )}
           </CardContent>
         </Card>
 

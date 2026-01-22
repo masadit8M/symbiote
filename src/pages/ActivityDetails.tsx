@@ -6,10 +6,10 @@ import { Card, CardContent, CardHeader } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import { Separator } from '../components/ui/separator';
-import { 
-  Users, 
+import {
+  Users,
   Calendar as CalendarIcon,
-  Clock, 
+  Clock,
   DollarSign,
   MapPin,
   ArrowLeft,
@@ -121,7 +121,7 @@ export default function ActivityDetails() {
     setTimeout(() => {
       const activities = getStoredActivities();
       const foundActivity = activities.find(a => a.id === id);
-      
+
       if (foundActivity) {
         // Process activity to add user-specific flags
         const processedActivity = {
@@ -139,21 +139,21 @@ export default function ActivityDetails() {
     if (!user || !activity) return;
 
     const activities = getStoredActivities();
-    const updatedActivities = activities.map(a => 
-      a.id === activity.id 
-        ? { 
-            ...a, 
-            current_participants: a.current_participants + 1,
-            participants: [...a.participants, {
-              id: user.id,
-              name: user.user_metadata?.full_name || 'Anonymous',
-              avatar: user.user_metadata?.avatar_url,
-              status: 'confirmed'
-            }]
-          }
+    const updatedActivities = activities.map(a =>
+      a.id === activity.id
+        ? {
+          ...a,
+          current_participants: a.current_participants + 1,
+          participants: [...a.participants, {
+            id: user.id,
+            name: user.user_metadata?.full_name || 'Anonymous',
+            avatar: user.user_metadata?.avatar_url,
+            status: 'confirmed'
+          }]
+        }
         : a
     );
-    
+
     saveActivitiesToStorage(updatedActivities);
     setActivity(prev => prev ? {
       ...prev,
@@ -166,24 +166,24 @@ export default function ActivityDetails() {
         status: 'confirmed'
       }]
     } : null);
-    
-    alert('Berhasil bergabung dengan aktivitas!');
+
+    alert('Successfully joined the activity!');
   };
 
   const handleLeave = async () => {
     if (!user || !activity) return;
 
     const activities = getStoredActivities();
-    const updatedActivities = activities.map(a => 
-      a.id === activity.id 
-        ? { 
-            ...a, 
-            current_participants: a.current_participants - 1,
-            participants: a.participants.filter(p => p.id !== user.id)
-          }
+    const updatedActivities = activities.map(a =>
+      a.id === activity.id
+        ? {
+          ...a,
+          current_participants: a.current_participants - 1,
+          participants: a.participants.filter(p => p.id !== user.id)
+        }
         : a
     );
-    
+
     saveActivitiesToStorage(updatedActivities);
     setActivity(prev => prev ? {
       ...prev,
@@ -191,8 +191,8 @@ export default function ActivityDetails() {
       current_participants: prev.current_participants - 1,
       participants: prev.participants.filter(p => p.id !== user.id)
     } : null);
-    
-    alert('Berhasil keluar dari aktivitas');
+
+    alert('Successfully left the activity');
   };
 
   const handleDelete = async () => {
@@ -201,8 +201,8 @@ export default function ActivityDetails() {
     const activities = getStoredActivities();
     const updatedActivities = activities.filter(a => a.id !== activity.id);
     saveActivitiesToStorage(updatedActivities);
-    
-    alert('Aktivitas berhasil dihapus');
+
+    alert('Activity successfully deleted');
     navigate('/dashboard');
   };
 
@@ -231,9 +231,9 @@ export default function ActivityDetails() {
     const now = new Date();
     const date = new Date(dateString);
     const diffInHours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60));
-    
+
     if (diffInHours < 1) return 'Baru saja';
-    if (diffInHours < 24) return `${diffInHours} jam yang lalu`;
+    if (diffInHours < 24) return `${diffInHours} hours ago`;
     const diffInDays = Math.floor(diffInHours / 24);
     if (diffInDays < 7) return `${diffInDays} hari yang lalu`;
     return formatDate(dateString);
@@ -256,7 +256,7 @@ export default function ActivityDetails() {
     return (
       <div className="container mx-auto px-4 py-8">
         <div className="text-center py-8">
-          <p>Memuat detail aktivitas...</p>
+          <p>Loading activity details...</p>
         </div>
       </div>
     );
@@ -266,9 +266,9 @@ export default function ActivityDetails() {
     return (
       <div className="container mx-auto px-4 py-8">
         <div className="text-center py-8">
-          <h2 className="text-2xl font-bold mb-4">Aktivitas Tidak Ditemukan</h2>
+          <h2 className="text-2xl font-bold mb-4">Activity Not Found</h2>
           <p className="text-muted-foreground mb-4">
-            Aktivitas yang Anda cari tidak ditemukan atau telah dihapus.
+            The activity you are looking for was not found or has been deleted.
           </p>
           <Button onClick={() => navigate('/dashboard')}>
             <ArrowLeft className="h-4 w-4 mr-2" />
@@ -283,15 +283,15 @@ export default function ActivityDetails() {
     <div className="container mx-auto px-4 py-8 max-w-4xl">
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
-        <Button 
-          variant="ghost" 
+        <Button
+          variant="ghost"
           onClick={() => navigate('/dashboard')}
           className="flex items-center"
         >
           <ArrowLeft className="h-4 w-4 mr-2" />
           Kembali
         </Button>
-        
+
         <div className="flex items-center space-x-2">
           {canEdit && (
             <Button variant="outline" size="sm">
@@ -299,7 +299,7 @@ export default function ActivityDetails() {
               Edit
             </Button>
           )}
-          
+
           {canDelete && (
             <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
               <AlertDialogTrigger asChild>
@@ -310,14 +310,14 @@ export default function ActivityDetails() {
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Hapus Aktivitas</AlertDialogTitle>
+                  <AlertDialogTitle>Delete Activity</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Apakah Anda yakin ingin menghapus aktivitas "{activity.title}"? 
-                    Tindakan ini tidak dapat dibatalkan.
+                    Are you sure you want to delete the activity "{activity.title}"?
+                    This action cannot be undone.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel>Batal</AlertDialogCancel>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
                   <AlertDialogAction onClick={handleDelete} className="bg-red-600 hover:bg-red-700">
                     Hapus
                   </AlertDialogAction>
@@ -325,7 +325,7 @@ export default function ActivityDetails() {
               </AlertDialogContent>
             </AlertDialog>
           )}
-          
+
           <Button variant="outline" size="sm">
             <Share2 className="h-4 w-4 mr-2" />
             Bagikan
@@ -347,7 +347,7 @@ export default function ActivityDetails() {
                   <Badge className="bg-green-100 text-green-800">Bergabung</Badge>
                 )}
               </div>
-              
+
               <div className="flex items-center space-x-4 text-sm text-muted-foreground">
                 <div className="flex items-center space-x-1">
                   <User className="h-4 w-4" />
@@ -360,7 +360,7 @@ export default function ActivityDetails() {
                 </div>
               </div>
             </div>
-            
+
             <div className="flex items-center space-x-2">
               <Badge className={getStatusInfo(activity.status).color}>
                 {getStatusInfo(activity.status).label}
@@ -379,7 +379,7 @@ export default function ActivityDetails() {
           {/* Description */}
           <Card>
             <CardHeader>
-              <h2 className="text-xl font-semibold">Deskripsi Aktivitas</h2>
+              <h2 className="text-xl font-semibold">Activity Description</h2>
             </CardHeader>
             <CardContent>
               <p className="text-gray-700 leading-relaxed">{activity.description}</p>
@@ -389,7 +389,7 @@ export default function ActivityDetails() {
           {/* Activity Details */}
           <Card>
             <CardHeader>
-              <h2 className="text-xl font-semibold">Detail Aktivitas</h2>
+              <h2 className="text-xl font-semibold">Activity Details</h2>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -402,7 +402,7 @@ export default function ActivityDetails() {
                     </p>
                   </div>
                 </div>
-                
+
                 <div className="flex items-center space-x-3">
                   <MapPin className="h-5 w-5 text-muted-foreground" />
                   <div>
@@ -410,7 +410,7 @@ export default function ActivityDetails() {
                     <p className="text-sm text-muted-foreground">{activity.location}</p>
                   </div>
                 </div>
-                
+
                 <div className="flex items-center space-x-3">
                   <Users className="h-5 w-5 text-muted-foreground" />
                   <div>
@@ -420,20 +420,20 @@ export default function ActivityDetails() {
                     </p>
                   </div>
                 </div>
-                
+
                 <div className="flex items-center space-x-3">
                   <DollarSign className="h-5 w-5 text-muted-foreground" />
                   <div>
                     <p className="font-medium">Biaya</p>
                     <p className="text-sm text-muted-foreground">
-                      {activity.fee > 0 ? formatRupiah(activity.fee) : 'Gratis'}
+                      {activity.fee > 0 ? formatRupiah(activity.fee) : 'Free'}
                     </p>
                   </div>
                 </div>
               </div>
-              
+
               <Separator />
-              
+
               <div className="flex items-center space-x-3">
                 <Clock className="h-5 w-5 text-muted-foreground" />
                 <div>
@@ -466,7 +466,7 @@ export default function ActivityDetails() {
                           <p className="text-sm text-muted-foreground capitalize">{participant.status}</p>
                         </div>
                       </div>
-                      
+
                       <div className="flex items-center space-x-2">
                         <Button variant="ghost" size="sm">
                           <MessageCircle className="h-4 w-4" />
@@ -496,7 +496,7 @@ export default function ActivityDetails() {
           {/* Creator Info */}
           <Card>
             <CardHeader>
-              <h3 className="text-lg font-semibold">Pembuat Aktivitas</h3>
+              <h3 className="text-lg font-semibold">Activity Creator</h3>
             </CardHeader>
             <CardContent>
               <div className="flex items-center space-x-3">
@@ -506,14 +506,14 @@ export default function ActivityDetails() {
                 </Avatar>
                 <div>
                   <p className="font-medium">{activity.user_name}</p>
-                  <p className="text-sm text-muted-foreground">Pembuat aktivitas</p>
+                  <p className="text-sm text-muted-foreground">Activity creator</p>
                 </div>
               </div>
-              
+
               <div className="mt-4 space-y-2">
-                <Button 
-                  variant="outline" 
-                  size="sm" 
+                <Button
+                  variant="outline"
+                  size="sm"
                   className="w-full"
                   onClick={handleChatContact}
                 >
@@ -529,44 +529,44 @@ export default function ActivityDetails() {
             <CardContent className="pt-6">
               <div className="space-y-3">
                 {canJoin && (
-                  <Button 
+                  <Button
                     onClick={handleJoin}
                     className="w-full bg-purple-600 hover:bg-purple-700"
                   >
                     <Users className="h-4 w-4 mr-2" />
-                    Bergabung dengan Aktivitas
+                    Join Activity
                   </Button>
                 )}
-                
+
                 {canLeave && (
-                  <Button 
+                  <Button
                     onClick={handleLeave}
-                    variant="outline" 
+                    variant="outline"
                     className="w-full text-red-600 border-red-300 hover:bg-red-50"
                   >
                     <XCircle className="h-4 w-4 mr-2" />
-                    Keluar dari Aktivitas
+                    Leave Activity
                   </Button>
                 )}
-                
+
                 {activity.status === 'full' && !activity.is_joined && (
                   <div className="text-center p-4 bg-yellow-50 rounded-lg">
                     <AlertCircle className="h-8 w-8 text-yellow-600 mx-auto mb-2" />
-                    <p className="text-sm text-yellow-800">Aktivitas sudah penuh</p>
+                    <p className="text-sm text-yellow-800">Activity is full</p>
                   </div>
                 )}
-                
+
                 {activity.status === 'closed' && (
                   <div className="text-center p-4 bg-red-50 rounded-lg">
                     <XCircle className="h-8 w-8 text-red-600 mx-auto mb-2" />
                     <p className="text-sm text-red-800">Pendaftaran ditutup</p>
                   </div>
                 )}
-                
+
                 {activity.status === 'completed' && (
                   <div className="text-center p-4 bg-green-50 rounded-lg">
                     <CheckCircle className="h-8 w-8 text-green-600 mx-auto mb-2" />
-                    <p className="text-sm text-green-800">Aktivitas selesai</p>
+                    <p className="text-sm text-green-800">Activity completed</p>
                   </div>
                 )}
               </div>
@@ -589,7 +589,7 @@ export default function ActivityDetails() {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Biaya</span>
-                <span className="font-medium">{activity.fee > 0 ? formatRupiah(activity.fee) : 'Gratis'}</span>
+                <span className="font-medium">{activity.fee > 0 ? formatRupiah(activity.fee) : 'Free'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Status</span>

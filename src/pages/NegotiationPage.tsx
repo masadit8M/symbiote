@@ -19,16 +19,16 @@ export default function NegotiationPage() {
   console.log('🔍 Debug: NegotiationPage component loaded');
   console.log('🔍 Debug: Current URL:', window.location.href);
   console.log('🔍 Debug: Search params:', window.location.search);
-  
+
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { profile } = useProfile();
   const { toast } = useToast();
-  const { 
-    submitBid, 
-    acceptBid, 
-    counterBid, 
+  const {
+    submitBid,
+    acceptBid,
+    counterBid,
     acceptCounterOffer,
     getNegotiation,
     createNegotiation,
@@ -38,7 +38,7 @@ export default function NegotiationPage() {
     MAX_BID_ATTEMPTS,
     getUserBidAttempts
   } = useMultiBidderNegotiation();
-  
+
   const [postData, setPostData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [isOwner, setIsOwner] = useState(false);
@@ -71,6 +71,8 @@ export default function NegotiationPage() {
       originalPriceType: post.price_type || 'fixed',
       ownerId: post.user_id || '',
       ownerName: post.user_name || 'Unknown User',
+      // Pass source for fee calculation: 'assignment_mentoring' = 2.5%, 'helper_requester' = 5%
+      source: post.source || 'helper_requester',
     });
   };
 
@@ -89,7 +91,7 @@ export default function NegotiationPage() {
 
   const fetchPostData = async () => {
     console.log('🔍 Debug: Fetching post data with:', { postUniqueCode });
-    
+
     if (!postUniqueCode) {
       console.log('🔍 Debug: No unique code provided');
       toast({
@@ -103,7 +105,7 @@ export default function NegotiationPage() {
 
     // Get post data from localStorage
     const storedPost = JSON.parse(localStorage.getItem('currentNegotiationPost') || 'null');
-    
+
     if (storedPost && storedPost.unique_id === postUniqueCode) {
       console.log('🔍 Debug: Found stored post data:', storedPost);
       setPostData(storedPost);
@@ -111,7 +113,7 @@ export default function NegotiationPage() {
       // Ensure negotiation record exists based on stored post
       ensureNegotiationExists(storedPost);
       setLoading(false);
-      
+
       toast({
         title: "Post Details Loaded",
         description: `Loaded details for ${storedPost.subject}`,
@@ -132,13 +134,13 @@ export default function NegotiationPage() {
         created_at: new Date().toISOString(),
         type: 'helper_available'
       };
-      
+
       setPostData(mockPostData);
       setIsOwner(mockPostData.user_id === user?.id);
       // Ensure negotiation record exists for mock data as well
       ensureNegotiationExists(mockPostData);
       setLoading(false);
-      
+
       toast({
         title: "Test Post Loaded",
         description: "Loaded test post data for demonstration",
@@ -172,7 +174,7 @@ export default function NegotiationPage() {
     }
 
     setSubmittingBid(true);
-    
+
     try {
       const bidResult = submitBid(postData.unique_id, {
         amount: parseFloat(bidAmount),
@@ -184,7 +186,7 @@ export default function NegotiationPage() {
         setBidAttempts(prev => prev + 1);
         setBidAmount('');
         setBidMessage('');
-        
+
         toast({
           title: "Bid Submitted Successfully",
           description: `Your bid of Rp ${parseFloat(bidAmount).toLocaleString()} has been submitted`,
@@ -206,8 +208,12 @@ export default function NegotiationPage() {
     if (acceptBid(postData.unique_id, bidId)) {
       toast({
         title: "Bid Accepted",
-        description: "The bid has been accepted. Payment can now proceed.",
+        description: "The bid has been accepted. Redirecting to Payment Dashboard...",
       });
+      // Auto-redirect to payment dashboard after deal is made
+      setTimeout(() => {
+        navigate('/dashboard#payments-pending');
+      }, 1500);
     }
   };
 
@@ -228,11 +234,24 @@ export default function NegotiationPage() {
     }
   };
 
+  // Add handler for accepting counter offers with redirect
+  const handleAcceptCounterOffer = (bidId: string) => {
+    if (acceptCounterOffer(postData.unique_id, bidId)) {
+      toast({
+        title: "Counter Offer Accepted",
+        description: "Deal finalized! Redirecting to Payment Dashboard...",
+      });
+      setTimeout(() => {
+        navigate('/dashboard#payments-pending');
+      }, 1500);
+    }
+  };
+
   const formatPricing = (type: string, amount: number | null) => {
     if (!amount) return "Price not specified";
-    
+
     const formattedAmount = new Intl.NumberFormat('id-ID').format(amount);
-    
+
     switch (type) {
       case 'hourly':
         return `Rp ${formattedAmount},-/hour`;
@@ -302,7 +321,7 @@ export default function NegotiationPage() {
               </p>
             </div>
           </div>
-         <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-2">
             <Badge variant={isOwner ? "default" : "outline"}>
               {isOwner ? "Owner" : "Bidder"}
             </Badge>
@@ -328,7 +347,7 @@ export default function NegotiationPage() {
                 <h3 className="font-semibold">{postData.subject}</h3>
                 <p className="text-muted-foreground">{postData.content}</p>
               </div>
-              
+
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="flex items-center gap-2">
                   <Users className="h-4 w-4 text-muted-foreground" />
@@ -385,7 +404,7 @@ export default function NegotiationPage() {
                     </Select>
                   </div>
                 </div>
-                
+
                 <div>
                   <Label htmlFor="bidMessage">Message (Optional)</Label>
                   <Textarea
@@ -396,8 +415,8 @@ export default function NegotiationPage() {
                     rows={3}
                   />
                 </div>
-                
-                <Button 
+
+                <Button
                   onClick={handleSubmitBid}
                   disabled={submittingBid || !bidAmount}
                   className="w-full"
@@ -519,7 +538,7 @@ export default function NegotiationPage() {
                         {new Date(bid.timestamp).toLocaleString()}
                       </span>
                     </div>
-                    
+
                     <div className="mb-3">
                       <p className="font-medium text-lg">
                         {formatPricing(bid.priceType, bid.amount)}
@@ -528,19 +547,19 @@ export default function NegotiationPage() {
                         <p className="text-sm text-muted-foreground mt-1">{bid.message}</p>
                       )}
                     </div>
-                    
+
                     {bid.status === 'pending' && (
                       <div className="flex gap-2">
-                        <Button 
-                          size="sm" 
+                        <Button
+                          size="sm"
                           onClick={() => handleAcceptBid(bid.id)}
                           className="bg-green-600 hover:bg-green-700"
                         >
                           <CheckCircle className="h-4 w-4 mr-1" />
                           Accept Bid
                         </Button>
-                        <Button 
-                          size="sm" 
+                        <Button
+                          size="sm"
                           variant="outline"
                           onClick={() => { setBidIdForCounter(bid.id); setCounterOpen(true); setCounterAmount(String(bid.amount)); setCounterPriceType(bid.priceType); }}
                         >

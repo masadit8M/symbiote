@@ -56,17 +56,17 @@ export default function AssignmentAuctions() {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      
+
       // Combine real profiles with dummy data for demonstration
       const realProfiles = data || [];
       const dummyProfiles = getDummyProfiles();
-      
+
       // Add role to real profiles based on their bio content or default to helper
       const profilesWithRoles = realProfiles.map(profile => ({
         ...profile,
         role: (profile.bio && profile.bio.toLowerCase().includes('need help')) ? 'requester' as const : 'helper' as const
       }));
-      
+
       setProfiles([...profilesWithRoles, ...dummyProfiles]);
     } catch (error) {
       console.error("Error fetching profiles:", error);
@@ -84,7 +84,7 @@ export default function AssignmentAuctions() {
   const getDummyProfiles = (): Profile[] => [
     {
       id: "dummy-1",
-      user_id: "dummy-user-1", 
+      user_id: "dummy-user-1",
       full_name: "Sarah Chen",
       email: "sarah.chen@university.edu",
       bio: "Expert in calculus and linear algebra. I love helping students understand complex mathematical concepts through visual explanations.",
@@ -97,11 +97,11 @@ export default function AssignmentAuctions() {
     {
       id: "dummy-2",
       user_id: "dummy-user-2",
-      full_name: "Alex Rodriguez", 
+      full_name: "Alex Rodriguez",
       email: "alex.rodriguez@student.edu",
       bio: "Need help with organic chemistry lab reports and molecular structures. Looking for a patient tutor.",
       major: "Chemistry",
-      location_address: "Bandung, Indonesia", 
+      location_address: "Bandung, Indonesia",
       pricing_type: "per_session",
       pricing_amount: 150000,
       role: "requester"
@@ -110,11 +110,11 @@ export default function AssignmentAuctions() {
       id: "dummy-3",
       user_id: "dummy-user-3",
       full_name: "Maya Patel",
-      email: "maya.patel@tech.edu", 
+      email: "maya.patel@tech.edu",
       bio: "Full-stack developer available to help with JavaScript, React, Node.js, and database design projects.",
       major: "Computer Science",
       location_address: "Surabaya, Indonesia",
-      pricing_type: "per_event", 
+      pricing_type: "per_event",
       pricing_amount: 500000,
       role: "helper"
     },
@@ -124,33 +124,33 @@ export default function AssignmentAuctions() {
       full_name: "David Kim",
       email: "david.kim@student.edu",
       bio: "Struggling with physics mechanics and thermodynamics. Looking for clear explanations and practice problems.",
-      major: "Physics", 
+      major: "Physics",
       location_address: "Yogyakarta, Indonesia",
       pricing_type: "voluntary",
       pricing_amount: 0,
       role: "requester"
     },
     {
-      id: "dummy-5", 
+      id: "dummy-5",
       user_id: "dummy-user-5",
       full_name: "Lisa Wong",
       email: "lisa.wong@design.edu",
       bio: "Professional graphic designer offering help with Adobe Creative Suite, UI/UX design, and design principles.",
       major: "Design",
-      location_address: "Jakarta, Indonesia", 
+      location_address: "Jakarta, Indonesia",
       pricing_type: "weekly",
       pricing_amount: 200000,
       role: "helper"
     },
     {
       id: "dummy-6",
-      user_id: "dummy-user-6", 
+      user_id: "dummy-user-6",
       full_name: "James Wilson",
       email: "james.wilson@student.edu",
       bio: "Need assistance with business plan development and market research for my startup idea.",
       major: "Business",
       location_address: "Medan, Indonesia",
-      pricing_type: "fixed", 
+      pricing_type: "fixed",
       pricing_amount: 300000,
       role: "requester"
     }
@@ -168,7 +168,7 @@ export default function AssignmentAuctions() {
 
     try {
       const isHelper = profile.role === 'helper';
-      
+
       // Create a study session request
       const sessionData = {
         requester_id: isHelper ? user.id : profile.user_id,
@@ -191,7 +191,7 @@ export default function AssignmentAuctions() {
 
       // Navigate to messages for this session
       navigate('/messages', { state: { sessionId: session.id } });
-      
+
       toast({
         title: "Session Created",
         description: `Started conversation with ${profile.full_name}`,
@@ -207,15 +207,15 @@ export default function AssignmentAuctions() {
   };
 
   const filteredProfiles = profiles.filter((profile) => {
-    const matchesSearch = 
+    const matchesSearch =
       profile.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       profile.major.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (profile.bio && profile.bio.toLowerCase().includes(searchTerm.toLowerCase()));
-    
-    const matchesLocation = !locationFilter || 
+
+    const matchesLocation = !locationFilter ||
       (profile.location_address && profile.location_address.toLowerCase().includes(locationFilter.toLowerCase()));
     const matchesSpecialty = !specialtyFilter || specialtyFilter === "all" || profile.major === specialtyFilter;
-    
+
     return matchesSearch && matchesLocation && matchesSpecialty;
   });
 
@@ -223,9 +223,9 @@ export default function AssignmentAuctions() {
     if (pricingType === "free") return "Free";
     if (pricingType === "voluntary") return "Voluntary Contributions";
     if (!pricingAmount) return "Contact for pricing";
-    
+
     const pricingTypeSuffix: Record<string, string> = {
-      hourly: '/jam',
+      hourly: '/hour',
       daily: '/hari',
       weekly: '/minggu',
       monthly: '/bulan',
@@ -234,7 +234,7 @@ export default function AssignmentAuctions() {
       per_activity: '/aktivitas',
       fixed: '',
     };
-    
+
     const suffix = pricingTypeSuffix[pricingType || ''] || '';
     return `Rp ${formatRupiah(pricingAmount)}${suffix}`;
   };
@@ -268,8 +268,8 @@ export default function AssignmentAuctions() {
   return (
     <div className="container mx-auto p-6 space-y-6">
       {/* Back to Dashboard */}
-      <Button 
-        variant="ghost" 
+      <Button
+        variant="ghost"
         onClick={() => navigate("/dashboard")}
         className="flex items-center gap-2 p-0 h-auto text-muted-foreground hover:text-foreground"
       >
@@ -280,20 +280,20 @@ export default function AssignmentAuctions() {
       <div className="text-center space-y-2">
         <h1 className="text-3xl font-bold">Assignment Auctions Timeline</h1>
         <p className="text-muted-foreground">
-                      Real-time feed of assignments, requester posts, and available helpers
+          Real-time feed of assignments, requester posts, and available helpers
         </p>
       </div>
 
       {/* Action Buttons */}
       <div className="flex justify-center space-x-4">
-        <Button 
+        <Button
           onClick={() => navigate("/create-session")}
           className="bg-green-600 hover:bg-green-700"
         >
           <Plus className="h-4 w-4 mr-2" />
           Post Assignment
         </Button>
-        <Button 
+        <Button
           variant="outline"
           onClick={() => navigate("/marketplace")}
         >

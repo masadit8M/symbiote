@@ -84,7 +84,7 @@ export default function HelperRequesterFeed() {
     "Engineering", "Economics", "Psychology", "History", "Literature",
     "Languages", "Art", "Music", "Business", "Statistics", "Programming",
     "Web Development", "Mobile Development", "Data Science", "Machine Learning",
-    "Tukang Listrik", "Tukang Ledeng", "Tukang Reparasi Serba Bisa", "Tukang Kayu", 
+    "Tukang Listrik", "Tukang Ledeng", "Tukang Reparasi Serba Bisa", "Tukang Kayu",
     "Tukang Batu", "Tukang Sumur", "Tukang Pompa Air", "Tukang Serabutan",
     "Tukang Kebun", "Pembersih Rumah", "Pembersih Kolam", "Pembersih Kaca",
     "Pekerja Paruh Waktu", "Pekerja Kafe/Restoran Lepas", "Sopir Sewa",
@@ -92,22 +92,22 @@ export default function HelperRequesterFeed() {
     "Pemandu Wisata", "Satpam/Keamanan", "Koki/Pembuat Roti/Pastry",
     "Kurir Pengiriman", "Joki Burung", "Penonton Berbayar", "Pemandu Sorak",
     "Pelayan", "Agen Tiket", "Makelar", "Resepsionis",
-    "Lawyer", "Legal Assistance", "Consultant", "Legal Aid", 
-    "Mediator", "Notary", "Dance", "Singing", "Quran Recitation", 
+    "Lawyer", "Legal Assistance", "Consultant", "Legal Aid",
+    "Mediator", "Notary", "Dance", "Singing", "Quran Recitation",
     "Sports", "Literacy", "Robotics", "Coding", "Comic Book Creation"
   ];
 
   const pricingTypes = [
-    { value: "free", label: "Gratis", suffix: "" },
-    { value: "hourly", label: "Per Jam", suffix: "/jam" },
-    { value: "daily", label: "Per Hari", suffix: "/hari" },
-    { value: "weekly", label: "Per Minggu", suffix: "/minggu" },
-    { value: "monthly", label: "Per Bulan", suffix: "/bulan" },
-    { value: "per_event", label: "Per Acara", suffix: "/acara" },
-    { value: "per_session", label: "Per Sesi", suffix: "/sesi" },
-    { value: "per_activity", label: "Per Aktivitas", suffix: "/aktivitas" },
-    { value: "voluntary", label: "Kontribusi Sukarela", suffix: "" },
-    { value: "fixed", label: "Harga Tetap", suffix: "" },
+    { value: "free", label: "Free", suffix: "" },
+    { value: "hourly", label: "Per Hour", suffix: "/hour" },
+    { value: "daily", label: "Per Day", suffix: "/day" },
+    { value: "weekly", label: "Per Week", suffix: "/week" },
+    { value: "monthly", label: "Per Month", suffix: "/month" },
+    { value: "per_event", label: "Per Event", suffix: "/event" },
+    { value: "per_session", label: "Per Session", suffix: "/session" },
+    { value: "per_activity", label: "Per Activity", suffix: "/activity" },
+    { value: "voluntary", label: "Voluntary Contribution", suffix: "" },
+    { value: "fixed", label: "Fixed Price", suffix: "" },
   ];
 
 
@@ -125,11 +125,11 @@ export default function HelperRequesterFeed() {
         .select('*')
         .in('type', ['helper_available', 'requester_needs_help'])
         .order('created_at', { ascending: false });
-      
+
       let timelinePosts = data || [];
-      
+
       console.log('📋 Fetched helper/requester posts:', timelinePosts);
-      
+
       // Store existing posts in negotiation store for unique code lookup
       timelinePosts.forEach(post => {
         if (post.unique_id && (post.type === 'helper_available' || post.type === 'requester_needs_help')) {
@@ -145,13 +145,13 @@ export default function HelperRequesterFeed() {
             userName: post.user_name,
             timestamp: new Date(post.created_at).getTime(),
           };
-          
+
           // Store the post data with the existing unique_id
           storePost(post.unique_id, postDataForStore);
           console.log('💾 Stored existing helper/requester post data for unique code:', post.unique_id);
         }
       });
-      
+
       // If no posts in DB, use demo data
       if (!timelinePosts.length) {
         timelinePosts = [
@@ -176,7 +176,7 @@ export default function HelperRequesterFeed() {
             is_bookmarked: false
           }
         ];
-        
+
         // Store demo posts in negotiation store
         timelinePosts.forEach(post => {
           if (post.unique_id && (post.type === 'helper_available' || post.type === 'requester_needs_help')) {
@@ -192,7 +192,7 @@ export default function HelperRequesterFeed() {
               userName: post.user_name,
               timestamp: new Date(post.created_at).getTime(),
             };
-            
+
             // Store the post data with the existing unique_id
             storePost(post.unique_id, postDataForStore);
             console.log('💾 Stored demo helper/requester post data for unique code:', post.unique_id);
@@ -212,17 +212,17 @@ export default function HelperRequesterFeed() {
         if (releasedCodes.size > 0) {
           timelinePosts = timelinePosts.filter(p => !p.unique_id || !releasedCodes.has(p.unique_id));
         }
-      } catch {}
+      } catch { }
 
       // Update all posts with current profile names from database
       for (let i = 0; i < timelinePosts.length; i++) {
         const post = timelinePosts[i];
-        
+
         // Skip demo users (user1, user2)
         if (post.user_id === 'user1' || post.user_id === 'user2') {
           continue;
         }
-        
+
         // For real users, fetch their current profile data from database
         try {
           const { data: postUserProfile } = await supabase
@@ -230,7 +230,7 @@ export default function HelperRequesterFeed() {
             .select('full_name, avatar_url, location_address')
             .eq('user_id', post.user_id)
             .single();
-          
+
           if (postUserProfile?.full_name) {
             timelinePosts[i] = {
               ...post,
@@ -253,7 +253,7 @@ export default function HelperRequesterFeed() {
 
         timelinePosts = timelinePosts.map(post => {
           const isMyPost = post.user_id === user.id;
-    
+
           if (isMyPost) {
             return {
               ...post,
@@ -264,7 +264,7 @@ export default function HelperRequesterFeed() {
               is_bookmarked: userBookmarkIds.includes(post.id)
             };
           }
-          
+
           return {
             ...post,
             is_my_post: false,
@@ -278,7 +278,7 @@ export default function HelperRequesterFeed() {
       console.error('Error fetching timeline posts:', error);
       toast({
         title: "Error",
-        description: "Gagal memuat postingan timeline",
+        description: "Failed to load timeline posts",
         variant: "destructive",
       });
     } finally {
@@ -312,7 +312,20 @@ export default function HelperRequesterFeed() {
         const withinThreeDays = (Date.now() - createdAt.getTime()) < threeDaysMs;
         return withinThreeDays; // disabled within 3 days; re-enabled after
       }
-    } catch {}
+    } catch { }
+    return false;
+  };
+
+  // Check if a post has a deal made (for CLOSED badge display)
+  const isPostClosed = (post: TimelinePost): boolean => {
+    if (!post.unique_id) return false;
+    try {
+      const negotiationsRaw = localStorage.getItem('multiBidderNegotiations') || '[]';
+      const negotiations = JSON.parse(negotiationsRaw);
+      const negotiation = (Array.isArray(negotiations) ? negotiations : [])
+        .find((n: any) => n?.postUniqueCode === post.unique_id);
+      return negotiation?.status === 'deal_made';
+    } catch { }
     return false;
   };
 
@@ -332,7 +345,7 @@ export default function HelperRequesterFeed() {
         userName: postData.user_name
       });
       postDataWithUniqueId = { ...postData, unique_id: uniqueId };
-      
+
       // Store the post data in Zustand store for retrieval by unique code
       storePost(uniqueId, {
         type,
@@ -345,7 +358,7 @@ export default function HelperRequesterFeed() {
         userName: postData.user_name,
         timestamp: Date.now()
       });
-      
+
       console.log('🔍 Creating helper/requester post with unique ID:', {
         type: postData.type,
         user_id: postData.user_id,
@@ -364,7 +377,7 @@ export default function HelperRequesterFeed() {
       console.error('❌ Error creating post:', error);
       toast({
         title: 'Error',
-        description: 'Gagal membuat postingan',
+        description: 'Failed to create post',
         variant: 'destructive',
       });
       return false;
@@ -378,8 +391,8 @@ export default function HelperRequesterFeed() {
   const handleCreatePost = async () => {
     if (!user) {
       toast({
-        title: "Autentikasi Diperlukan",
-        description: "Silakan masuk untuk membuat postingan",
+        title: "Authentication Required",
+        description: "Please sign in to create a post",
         variant: "destructive",
       });
       return;
@@ -388,8 +401,8 @@ export default function HelperRequesterFeed() {
     const finalCategory = useCustomCategory ? customCategory.trim() : category.trim();
     if (!finalCategory) {
       toast({
-        title: "Error Validasi",
-        description: "Silakan pilih atau masukkan kategori",
+        title: "Validation Error",
+        description: "Please select or enter a category",
         variant: "destructive",
       });
       return;
@@ -397,8 +410,8 @@ export default function HelperRequesterFeed() {
 
     if (!description.trim()) {
       toast({
-        title: "Error Validasi",
-        description: "Silakan isi deskripsi",
+        title: "Validation Error",
+        description: "Please fill in the description",
         variant: "destructive",
       });
       return;
@@ -406,8 +419,8 @@ export default function HelperRequesterFeed() {
 
     if (priceType !== 'free' && priceType !== 'voluntary' && !priceAmount.trim()) {
       toast({
-        title: "Error Validasi",
-        description: "Silakan isi jumlah harga",
+        title: "Validation Error",
+        description: "Please enter price amount",
         variant: "destructive",
       });
       return;
@@ -429,13 +442,13 @@ export default function HelperRequesterFeed() {
       };
 
       const success = await createTimelinePost(postData);
-      
+
       if (success) {
         toast({
-          title: "Berhasil",
-          description: "Postingan berhasil dibuat dan ditambahkan ke timeline",
+          title: "Success",
+          description: "Post created successfully and added to timeline",
         });
-        
+
         // Reset form
         setCategory('');
         setCustomCategory('');
@@ -449,7 +462,7 @@ export default function HelperRequesterFeed() {
       console.error('Error creating post:', error);
       toast({
         title: "Error",
-        description: "Gagal membuat postingan",
+        description: "Failed to create post",
         variant: "destructive",
       });
     } finally {
@@ -458,8 +471,8 @@ export default function HelperRequesterFeed() {
   };
 
   const handleLike = async (postId: string) => {
-    setPosts(prev => prev.map(post => 
-      post.id === postId 
+    setPosts(prev => prev.map(post =>
+      post.id === postId
         ? { ...post, is_liked: !post.is_liked, likes: post.is_liked ? post.likes - 1 : post.likes + 1 }
         : post
     ));
@@ -472,8 +485,8 @@ export default function HelperRequesterFeed() {
   const handleBookmark = async (post: TimelinePost) => {
     if (!user) {
       toast({
-        title: "Autentikasi Diperlukan",
-        description: "Silakan masuk untuk bookmark postingan",
+        title: "Authentication Required",
+        description: "Please sign in to bookmark posts",
         variant: "destructive",
       });
       return;
@@ -481,24 +494,24 @@ export default function HelperRequesterFeed() {
 
     try {
       const existingBookmarks = JSON.parse(localStorage.getItem('user_bookmarks') || '[]');
-      
+
       if (post.is_bookmarked) {
-        const updatedBookmarks = existingBookmarks.filter((bookmark: any) => 
+        const updatedBookmarks = existingBookmarks.filter((bookmark: any) =>
           !(bookmark.post_id === post.id && bookmark.user_id === user.id)
         );
         localStorage.setItem('user_bookmarks', JSON.stringify(updatedBookmarks));
-        
+
         window.dispatchEvent(new CustomEvent('bookmarksUpdated'));
-        
-        setPosts(prev => prev.map(p => 
-          p.id === post.id 
+
+        setPosts(prev => prev.map(p =>
+          p.id === post.id
             ? { ...p, is_bookmarked: false }
             : p
         ));
 
         toast({
-          title: "Bookmark Dihapus",
-          description: "Postingan dihapus dari bookmark Anda",
+          title: "Bookmark Removed",
+          description: "Post removed from your bookmarks",
         });
       } else {
         const newBookmark = {
@@ -517,28 +530,28 @@ export default function HelperRequesterFeed() {
           bio: post.content,
           major: post.subject
         };
-        
+
         const updatedBookmarks = [...existingBookmarks, newBookmark];
         localStorage.setItem('user_bookmarks', JSON.stringify(updatedBookmarks));
-        
+
         window.dispatchEvent(new CustomEvent('bookmarksUpdated'));
-        
-        setPosts(prev => prev.map(p => 
-          p.id === post.id 
+
+        setPosts(prev => prev.map(p =>
+          p.id === post.id
             ? { ...p, is_bookmarked: true }
             : p
         ));
 
         toast({
-          title: "Bookmark Ditambahkan",
-          description: "Postingan ditambahkan ke bookmark Anda",
+          title: "Bookmark Added",
+          description: "Post added to your bookmarks",
         });
       }
     } catch (error) {
       console.error('Error bookmarking post:', error);
       toast({
         title: "Error",
-        description: "Gagal bookmark postingan",
+        description: "Failed to bookmark post",
         variant: "destructive",
       });
     }
@@ -547,8 +560,8 @@ export default function HelperRequesterFeed() {
   const handleChat = (post: TimelinePost) => {
     if (!user) {
       toast({
-        title: "Autentikasi Diperlukan",
-        description: "Silakan masuk untuk mengirim pesan",
+        title: "Authentication Required",
+        description: "Please sign in to send messages",
         variant: "destructive",
       });
       return;
@@ -559,13 +572,13 @@ export default function HelperRequesterFeed() {
   const handleNego = (post: TimelinePost) => {
     if (!user) {
       toast({
-        title: "Autentikasi Diperlukan",
-        description: "Silakan masuk untuk memulai negosiasi",
+        title: "Authentication Required",
+        description: "Please sign in to start negotiation",
         variant: "destructive",
       });
       return;
     }
-    
+
     // Navigate to negotiation page with the unique code
     if (post.unique_id) {
       // Store post data in localStorage for negotiation page
@@ -580,22 +593,23 @@ export default function HelperRequesterFeed() {
         price: post.price,
         price_type: post.price_type,
         created_at: post.created_at,
-        type: post.type
+        type: post.type,
+        source: 'helper_requester' as 'assignment_mentoring' | 'helper_requester'
       };
-      
+
       // Store in localStorage so negotiation page can access it
       localStorage.setItem('currentNegotiationPost', JSON.stringify(postDataForNegotiation));
-      
+
       // Navigate to negotiation page
       const negotiationUrl = `/negotiation?code=${post.unique_id}`;
       console.log('🔍 NEGO BUTTON CLICKED (HelperRequesterFeed) - Navigating to:', negotiationUrl);
-      
+
       // Use window.location.href for immediate navigation
       window.location.href = negotiationUrl;
     } else {
       toast({
         title: "Error",
-        description: "Kode unik tidak tersedia untuk postingan ini",
+        description: "Unique code not available for this post",
         variant: "destructive",
       });
     }
@@ -604,7 +618,7 @@ export default function HelperRequesterFeed() {
   const handleShare = (post: TimelinePost) => {
     const postUrl = `${window.location.origin}/post/${post.id}`;
     const postText = `${post.content}\n\n${post.subject ? `Category: ${post.subject}` : ''}\n${post.location ? `Location: ${post.location}` : ''}\n${post.price ? `Price: ${formatRupiah(post.price)}${pricingTypes.find(t => t.value === post.price_type)?.suffix || ''}` : ''}\n\nCheck out this post on our platform!`;
-    
+
     if (navigator.share) {
       navigator.share({
         title: 'Helper/Requester Post',
@@ -615,8 +629,8 @@ export default function HelperRequesterFeed() {
       // Fallback: copy to clipboard
       navigator.clipboard.writeText(`${postText}\n${postUrl}`);
       toast({
-        title: "Link Disalin",
-        description: "Link postingan telah disalin ke clipboard",
+        title: "Link Copied",
+        description: "Post link copied to clipboard",
       });
     }
   };
@@ -626,23 +640,23 @@ export default function HelperRequesterFeed() {
       // Copy the unique code
       await navigator.clipboard.writeText(uniqueCode);
       setCopiedCode(uniqueCode);
-      
+
       // Try to decode and show additional info
       const decoded = decodeUniqueCode(uniqueCode);
-      let description = `Kode unik "${uniqueCode}" telah disalin ke clipboard`;
-      
+      let description = `Unique code "${uniqueCode}" copied to clipboard`;
+
       if (decoded) {
         description += `\n\nDetail: ${decoded.type === 'helper' ? 'Helper' : 'Requester'} - ${decoded.subject} - ${decoded.location}`;
         if (decoded.price) {
           description += ` - ${formatRupiah(decoded.price)}${pricingTypes.find(t => t.value === decoded.priceType)?.suffix || ''}`;
         }
       }
-      
+
       toast({
-        title: "Kode Disalin",
+        title: "Code Copied",
         description: description,
       });
-      
+
       // Reset the copied state after 2 seconds
       setTimeout(() => {
         setCopiedCode(null);
@@ -651,7 +665,7 @@ export default function HelperRequesterFeed() {
       console.error('Failed to copy code:', error);
       toast({
         title: "Error",
-        description: "Gagal menyalin kode unik",
+        description: "Failed to copy unique code",
         variant: "destructive",
       });
     }
@@ -660,7 +674,7 @@ export default function HelperRequesterFeed() {
 
 
   const formatPricing = (type: string, amount: number | null) => {
-    if (!amount) return "Hubungi untuk informasi harga";
+    if (!amount) return "Contact for pricing";
     const typeObj = pricingTypes.find(t => t.value === type);
     return `${formatRupiah(amount)}${typeObj ? typeObj.suffix : ''}`;
   };
@@ -699,7 +713,7 @@ export default function HelperRequesterFeed() {
             Showing {posts.length} of {posts.length} posts
           </p>
         </div>
-        
+
         <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
           <DialogTrigger asChild>
             <Button className="bg-green-600 hover:bg-green-700">
@@ -711,7 +725,7 @@ export default function HelperRequesterFeed() {
             <DialogHeader>
               <DialogTitle>Create Helper/Requester Post</DialogTitle>
             </DialogHeader>
-            
+
             <div className="space-y-4">
               <div>
                 <Label>Type</Label>
@@ -764,7 +778,7 @@ export default function HelperRequesterFeed() {
                       </SelectContent>
                     </Select>
                   )}
-                  
+
                   <div className="flex items-center space-x-2">
                     <input
                       type="radio"
@@ -795,8 +809,8 @@ export default function HelperRequesterFeed() {
               <div>
                 <Label>Description</Label>
                 <Textarea
-                  placeholder={postType === 'helper_available' 
-                    ? "Describe your skills, experience, and what you can help with..." 
+                  placeholder={postType === 'helper_available'
+                    ? "Describe your skills, experience, and what you can help with..."
                     : "Describe what you need help with, requirements, and any specific details..."
                   }
                   value={description}
@@ -848,7 +862,7 @@ export default function HelperRequesterFeed() {
                 <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
                   Cancel
                 </Button>
-                <Button 
+                <Button
                   onClick={handleCreatePost}
                   disabled={isCreating}
                   className="bg-green-600 hover:bg-green-700"
@@ -864,126 +878,139 @@ export default function HelperRequesterFeed() {
       {/* Posts */}
       <div className="space-y-4">
         {posts.map((post) => {
-          const colorClasses = post.type === 'helper_available'
-            ? 'border-l-green-500 bg-green-50'
-            : 'border-l-pink-500 bg-pink-50';
+          const isClosed = isPostClosed(post);
+          const colorClasses = isClosed
+            ? 'border-l-gray-400 bg-gray-100 opacity-75'
+            : post.type === 'helper_available'
+              ? 'border-l-green-500 bg-green-50'
+              : 'border-l-pink-500 bg-pink-50';
           return (
-          <Card key={post.id} className={`border-l-4 ${colorClasses}`}>
-            <CardHeader>
-              <div className="flex items-start justify-between">
-                <div className="flex items-center space-x-3">
-                  <Avatar className="h-10 w-10">
-                    {post.user_avatar && (
-                      <AvatarImage src={post.user_avatar} alt={post.user_name} />
-                    )}
-                    <AvatarFallback>
-                      {getInitials(post.user_name)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <div className="font-medium">{post.user_name}</div>
-                    <div className="flex items-center text-sm text-muted-foreground">
-                      <Clock className="h-3 w-3 mr-1" />
-                      {new Date(post.created_at).toLocaleDateString('id-ID', {
-                        day: 'numeric',
-                        month: 'short',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      })}
-                      {post.location && (
-                        <>
-                          <MapPin className="h-3 w-3 ml-2 mr-1" />
-                          {post.location}
-                        </>
+            <Card key={post.id} className={`border-l-4 ${colorClasses}`}>
+              <CardHeader>
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center space-x-3">
+                    <Avatar className="h-10 w-10">
+                      {post.user_avatar && (
+                        <AvatarImage src={post.user_avatar} alt={post.user_name} />
                       )}
+                      <AvatarFallback>
+                        {getInitials(post.user_name)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <div className="font-medium">{post.user_name}</div>
+                      <div className="flex items-center text-sm text-muted-foreground">
+                        <Clock className="h-3 w-3 mr-1" />
+                        {new Date(post.created_at).toLocaleDateString('id-ID', {
+                          day: 'numeric',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                        {post.location && (
+                          <>
+                            <MapPin className="h-3 w-3 ml-2 mr-1" />
+                            {post.location}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {/* CLOSED badge for listings with a deal */}
+                    {isPostClosed(post) && (
+                      <Badge className="bg-gray-500 text-white">
+                        CLOSED
+                      </Badge>
+                    )}
+
+                    {post.unique_id && (
+                      <button
+                        onClick={() => handleCopyUniqueCode(post.unique_id!)}
+                        className="flex items-center space-x-1 px-2 py-1 text-xs bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-md transition-all duration-200 cursor-pointer group shadow-sm hover:shadow-md"
+                        title={copiedCode === post.unique_id ? "Copied!" : "Click to copy unique code"}
+                      >
+                        <span className="font-mono text-blue-800">{post.unique_id}</span>
+                        {copiedCode === post.unique_id ? (
+                          <Check className="h-3 w-3 text-green-600 animate-pulse" />
+                        ) : (
+                          <Copy className="h-3 w-3 text-blue-500 group-hover:text-blue-700" />
+                        )}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </CardHeader>
+
+              <CardContent>
+                <div className="space-y-3">
+                  <p className="text-sm">{post.content}</p>
+
+                  {post.subject && (
+                    <div className="flex items-center text-sm text-muted-foreground">
+                      <User className="h-3 w-3 mr-1" />
+                      {post.subject}
+                    </div>
+                  )}
+
+                  {post.price && (
+                    <div className="text-sm font-medium text-green-600">
+                      {formatPricing(post.price_type || 'fixed', post.price)}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between pt-2">
+                    <div className="flex items-center space-x-4 text-sm text-muted-foreground">
+                      <button
+                        onClick={() => handleLike(post.id)}
+                        className={`flex items-center space-x-1 hover:text-red-500 ${post.is_liked ? 'text-red-500' : ''
+                          }`}
+                      >
+                        <Heart className="h-4 w-4" />
+                        <span>{post.likes}</span>
+                      </button>
+                      <button
+                        onClick={() => handleComment(post.id)}
+                        className="flex items-center space-x-1 hover:text-blue-500"
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                        <span>{post.comments}</span>
+                      </button>
+                    </div>
+
+                    <div className="flex items-center space-x-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleShare(post)}
+                      >
+                        <Share2 className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleBookmark(post)}
+                        className={post.is_bookmarked ? 'text-yellow-500' : ''}
+                      >
+                        <Bookmark className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => handleNego(post)}
+                        disabled={isNegoDisabledForPost(post) || isClosed}
+                        className={isClosed
+                          ? "bg-gray-400 hover:bg-gray-400 cursor-not-allowed"
+                          : "bg-orange-600 hover:bg-orange-700"}
+                      >
+                        <Gavel className="h-4 w-4 mr-1" />
+                        {isClosed ? 'Closed' : 'Nego'}
+                      </Button>
                     </div>
                   </div>
                 </div>
-                
-                {post.unique_id && (
-                  <button
-                    onClick={() => handleCopyUniqueCode(post.unique_id!)}
-                    className="flex items-center space-x-1 px-2 py-1 text-xs bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-md transition-all duration-200 cursor-pointer group shadow-sm hover:shadow-md"
-                    title={copiedCode === post.unique_id ? "Copied!" : "Click to copy unique code"}
-                  >
-                    <span className="font-mono text-blue-800">{post.unique_id}</span>
-                    {copiedCode === post.unique_id ? (
-                      <Check className="h-3 w-3 text-green-600 animate-pulse" />
-                    ) : (
-                      <Copy className="h-3 w-3 text-blue-500 group-hover:text-blue-700" />
-                    )}
-                  </button>
-                )}
-              </div>
-            </CardHeader>
-            
-            <CardContent>
-              <div className="space-y-3">
-                <p className="text-sm">{post.content}</p>
-                
-                {post.subject && (
-                  <div className="flex items-center text-sm text-muted-foreground">
-                    <User className="h-3 w-3 mr-1" />
-                    {post.subject}
-                  </div>
-                )}
-                
-                {post.price && (
-                  <div className="text-sm font-medium text-green-600">
-                    {formatPricing(post.price_type || 'fixed', post.price)}
-                  </div>
-                )}
-                
-                <div className="flex items-center justify-between pt-2">
-                  <div className="flex items-center space-x-4 text-sm text-muted-foreground">
-                    <button
-                      onClick={() => handleLike(post.id)}
-                      className={`flex items-center space-x-1 hover:text-red-500 ${
-                        post.is_liked ? 'text-red-500' : ''
-                      }`}
-                    >
-                      <Heart className="h-4 w-4" />
-                      <span>{post.likes}</span>
-                    </button>
-                    <button
-                      onClick={() => handleComment(post.id)}
-                      className="flex items-center space-x-1 hover:text-blue-500"
-                    >
-                      <MessageCircle className="h-4 w-4" />
-                      <span>{post.comments}</span>
-                    </button>
-                  </div>
-                  
-                  <div className="flex items-center space-x-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleShare(post)}
-                    >
-                      <Share2 className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleBookmark(post)}
-                      className={post.is_bookmarked ? 'text-yellow-500' : ''}
-                    >
-                      <Bookmark className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => handleNego(post)}
-                      disabled={isNegoDisabledForPost(post)}
-                      className="bg-orange-600 hover:bg-orange-700"
-                    >
-                      <Gavel className="h-4 w-4 mr-1" />
-                      Nego
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
           );
         })}
       </div>

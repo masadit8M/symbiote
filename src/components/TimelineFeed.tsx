@@ -88,7 +88,7 @@ export default function TimelineFeed() {
 
   const pricingTypeSuffix: Record<string, string> = {
     free: '',
-    hourly: '/jam',
+    hourly: '/hour',
     daily: '/hari',
     weekly: '/minggu',
     monthly: '/bulan',
@@ -124,7 +124,7 @@ export default function TimelineFeed() {
 
     window.addEventListener('storage', handleStorageChange);
     window.addEventListener('timelineRefresh', handleTimelineRefresh);
-    
+
     // Also check for changes every 2 seconds to catch local updates
     const interval = setInterval(() => {
       fetchTimelinePosts();
@@ -146,13 +146,13 @@ export default function TimelineFeed() {
         .select('*')
         .order('created_at', { ascending: false });
       let timelinePosts = data || [];
-      
+
       console.log('📋 Fetched timeline posts:', timelinePosts);
-      
+
       // Check for posts with unique_id and store them in negotiation store
       const postsWithUniqueId = timelinePosts?.filter(post => post.unique_id) || [];
       console.log('🔑 Posts with unique_id:', postsWithUniqueId);
-      
+
       // Store existing posts in negotiation store for unique code lookup
       postsWithUniqueId.forEach(post => {
         if (post.unique_id && (post.type === 'helper_available' || post.type === 'requester_needs_help')) {
@@ -168,7 +168,7 @@ export default function TimelineFeed() {
             userName: post.user_name,
             timestamp: new Date(post.created_at).getTime(),
           };
-          
+
           // Store the post data with the existing unique_id
           storePost(post.unique_id, postDataForStore);
           console.log('💾 Stored existing post data for unique code:', post.unique_id);
@@ -218,7 +218,7 @@ export default function TimelineFeed() {
             is_bookmarked: true
           }
         ];
-        
+
         // Store demo posts in negotiation store
         timelinePosts.forEach(post => {
           if (post.unique_id && (post.type === 'helper_available' || post.type === 'requester_needs_help')) {
@@ -234,7 +234,7 @@ export default function TimelineFeed() {
               userName: post.user_name,
               timestamp: new Date(post.created_at).getTime(),
             };
-            
+
             // Store the post data with the existing unique_id
             storePost(post.unique_id, postDataForStore);
             console.log('💾 Stored demo post data for unique code:', post.unique_id);
@@ -245,12 +245,12 @@ export default function TimelineFeed() {
       // This ensures all posts show the most up-to-date profile names
       for (let i = 0; i < timelinePosts.length; i++) {
         const post = timelinePosts[i];
-        
+
         // Skip demo users (user1, user2)
         if (post.user_id === 'user1' || post.user_id === 'user2') {
           continue;
         }
-        
+
         // For real users, fetch their current profile data from database
         try {
           const { data: postUserProfile } = await supabase
@@ -258,7 +258,7 @@ export default function TimelineFeed() {
             .select('full_name, avatar_url, location_address')
             .eq('user_id', post.user_id)
             .single();
-          
+
           if (postUserProfile?.full_name) {
             // Update the post with current profile data
             timelinePosts[i] = {
@@ -283,7 +283,7 @@ export default function TimelineFeed() {
 
         timelinePosts = timelinePosts.map(post => {
           const isMyPost = post.user_id === user.id;
-          
+
           // For current user's posts, use their profile data
           if (isMyPost) {
             return {
@@ -295,7 +295,7 @@ export default function TimelineFeed() {
               is_bookmarked: userBookmarkIds.includes(post.id)
             };
           }
-          
+
           // For other users' posts, keep their original data but ensure it's not the current user's old data
           return {
             ...post,
@@ -320,7 +320,7 @@ export default function TimelineFeed() {
       console.error('Error fetching timeline posts:', error);
       toast({
         title: "Error",
-        description: "Gagal memuat postingan timeline",
+        description: "Failed to load timeline posts",
         variant: "destructive",
       });
     } finally {
@@ -335,7 +335,7 @@ export default function TimelineFeed() {
     let postDataWithUniqueId = postData;
     if (postData.type === 'helper_available' || postData.type === 'requester_needs_help') {
       const type = postData.type === 'helper_available' ? 'helper' : 'requester';
-      
+
       // Store post data in negotiation store for unique code lookup
       const postDataForStore = {
         type: type as 'helper' | 'requester',
@@ -348,16 +348,16 @@ export default function TimelineFeed() {
         userName: postData.user_name,
         timestamp: Date.now(),
       };
-      
+
       // Generate the unique code first
       const uniqueCode = generateUniqueCode(postDataForStore);
-      
+
       // Store the post data with this unique code
       storePost(uniqueCode, postDataForStore);
-      
+
       // Use the same unique code for the database
       postDataWithUniqueId = { ...postData, unique_id: uniqueCode };
-      
+
       // Debug logging
       console.log('🔍 Creating helper/requester post with unique ID:', {
         type: postData.type,
@@ -379,7 +379,7 @@ export default function TimelineFeed() {
       console.error('❌ Error creating post:', error);
       toast({
         title: 'Error',
-        description: 'Gagal membuat postingan',
+        description: 'Failed to create post',
         variant: 'destructive',
       });
       return false;
@@ -391,8 +391,8 @@ export default function TimelineFeed() {
   };
 
   const handleLike = async (postId: string) => {
-    setPosts(prev => prev.map(post => 
-      post.id === postId 
+    setPosts(prev => prev.map(post =>
+      post.id === postId
         ? { ...post, is_liked: !post.is_liked, likes: post.is_liked ? post.likes - 1 : post.likes + 1 }
         : post
     ));
@@ -405,8 +405,8 @@ export default function TimelineFeed() {
   const handleBookmark = async (post: TimelinePost) => {
     if (!user) {
       toast({
-        title: "Autentikasi Diperlukan",
-        description: "Silakan masuk untuk bookmark postingan",
+        title: "Authentication Required",
+        description: "Please sign in to bookmark posts",
         variant: "destructive",
       });
       return;
@@ -418,27 +418,27 @@ export default function TimelineFeed() {
       console.log('Existing bookmarks:', existingBookmarks);
       console.log('Current post:', post);
       console.log('Current user:', user);
-      
+
       if (post.is_bookmarked) {
         // Remove bookmark
-        const updatedBookmarks = existingBookmarks.filter((bookmark: any) => 
+        const updatedBookmarks = existingBookmarks.filter((bookmark: any) =>
           !(bookmark.post_id === post.id && bookmark.user_id === user.id)
         );
         localStorage.setItem('user_bookmarks', JSON.stringify(updatedBookmarks));
-        
+
         // Dispatch custom event to notify BookmarkList
         window.dispatchEvent(new CustomEvent('bookmarksUpdated'));
-        
+
         // Update local state
-        setPosts(prev => prev.map(p => 
-          p.id === post.id 
+        setPosts(prev => prev.map(p =>
+          p.id === post.id
             ? { ...p, is_bookmarked: false }
             : p
         ));
 
         toast({
-          title: "Bookmark Dihapus",
-          description: "Postingan dihapus dari bookmark Anda",
+          title: "Bookmark Removed",
+          description: "Post removed from your bookmarks",
         });
       } else {
         // Add bookmark
@@ -458,32 +458,32 @@ export default function TimelineFeed() {
           bio: post.content,
           major: post.subject
         };
-        
+
         const updatedBookmarks = [...existingBookmarks, newBookmark];
         console.log('New bookmark being added:', newBookmark);
         console.log('Updated bookmarks:', updatedBookmarks);
         localStorage.setItem('user_bookmarks', JSON.stringify(updatedBookmarks));
-        
+
         // Dispatch custom event to notify BookmarkList
         window.dispatchEvent(new CustomEvent('bookmarksUpdated'));
-        
+
         // Update local state
-        setPosts(prev => prev.map(p => 
-          p.id === post.id 
+        setPosts(prev => prev.map(p =>
+          p.id === post.id
             ? { ...p, is_bookmarked: true }
             : p
         ));
 
         toast({
-          title: "Bookmark Ditambahkan",
-          description: "Postingan ditambahkan ke bookmark Anda",
+          title: "Bookmark Added",
+          description: "Post added to your bookmarks",
         });
       }
     } catch (error) {
       console.error('Error bookmarking post:', error);
       toast({
         title: "Error",
-        description: "Gagal bookmark postingan",
+        description: "Failed to bookmark post",
         variant: "destructive",
       });
     }
@@ -524,7 +524,7 @@ export default function TimelineFeed() {
 
     // Get unique code for negotiation
     const uniqueCode = post.unique_id || post.id;
-    
+
     // STORE POST DATA IN LOCALSTORAGE FOR NEGOTIATION PAGE
     const postDataForNegotiation = {
       id: post.id,
@@ -537,16 +537,18 @@ export default function TimelineFeed() {
       price: post.price,
       price_type: post.price_type,
       created_at: post.created_at,
-      type: post.type
+      type: post.type,
+      // Use post's source if available (assignment_mentoring = 2.5% fee, helper_requester = 5% fee)
+      source: (post as any).source || 'helper_requester'
     };
-    
+
     // Store in localStorage so negotiation page can access it
     localStorage.setItem('currentNegotiationPost', JSON.stringify(postDataForNegotiation));
-    
+
     // NAVIGATE TO NEGOTIATION PAGE
     const negotiationUrl = `/negotiation?code=${uniqueCode}`;
     console.log('🔍 NEGO BUTTON CLICKED - Navigating to:', negotiationUrl);
-    
+
     // Use window.location.href for immediate navigation
     window.location.href = negotiationUrl;
   };
@@ -554,9 +556,9 @@ export default function TimelineFeed() {
   const handleShare = (platform: string, post: TimelinePost) => {
     const postUrl = `${window.location.origin}/post/${post.id}`;
     const postText = `${post.content}\n\n${post.subject ? `Subject: ${post.subject}` : ''}\n${post.location ? `Location: ${post.location}` : ''}\n${post.price ? `Price: ${formatRupiah(post.price)}${pricingTypeSuffix[post.price_type || '']}` : ''}\n\nCheck out this post on Symbiote!`;
-    
+
     let shareUrl = '';
-    
+
     switch (platform) {
       case 'facebook':
         shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(postUrl)}&quote=${encodeURIComponent(postText)}`;
@@ -585,12 +587,12 @@ export default function TimelineFeed() {
       default:
         return;
     }
-    
+
     window.open(shareUrl, '_blank', 'width=600,height=400');
-    
+
     toast({
-      title: "Berbagi Berhasil",
-      description: `Postingan dibagikan ke ${platform.charAt(0).toUpperCase() + platform.slice(1)}`,
+      title: "Share Successful",
+      description: `Post shared to ${platform.charAt(0).toUpperCase() + platform.slice(1)}`,
     });
   };
 
@@ -598,7 +600,7 @@ export default function TimelineFeed() {
     const now = new Date();
     const postDate = new Date(dateString);
     const diffInMinutes = Math.floor((now.getTime() - postDate.getTime()) / (1000 * 60));
-    
+
     if (diffInMinutes < 1) return 'Just now';
     if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
     if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)}h ago`;
@@ -698,10 +700,10 @@ export default function TimelineFeed() {
     return true;
   });
 
-  const activeFilterCount = 
-    activeFilters.subjects.length + 
-    activeFilters.postTypes.length + 
-    (activeFilters.location ? 1 : 0) + 
+  const activeFilterCount =
+    activeFilters.subjects.length +
+    activeFilters.postTypes.length +
+    (activeFilters.location ? 1 : 0) +
     (activeFilters.priceRange[0] > 0 || activeFilters.priceRange[1] < 1000000 ? 1 : 0);
 
   if (loading) {
@@ -733,9 +735,9 @@ export default function TimelineFeed() {
       <div className="flex justify-between items-center">
         <h3 className="text-lg font-semibold">Feed Timeline</h3>
         <div className="flex items-center space-x-2">
-          <Button 
+          <Button
             variant={showFilters ? "default" : "outline"}
-            size="sm" 
+            size="sm"
             onClick={() => setShowFilters(!showFilters)}
             className="flex items-center space-x-1"
           >
@@ -747,9 +749,9 @@ export default function TimelineFeed() {
               </Badge>
             )}
           </Button>
-          <Button 
-            variant="outline" 
-            size="sm" 
+          <Button
+            variant="outline"
+            size="sm"
             onClick={fetchTimelinePosts}
             disabled={refreshing}
           >
@@ -767,9 +769,9 @@ export default function TimelineFeed() {
                 <Filter className="h-5 w-5 mr-2" />
                 Filter Timeline
               </div>
-              <Button 
-                variant="ghost" 
-                size="sm" 
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={clearAllFilters}
                 className="text-blue-600 hover:text-blue-800"
               >
@@ -780,17 +782,16 @@ export default function TimelineFeed() {
           <CardContent className="space-y-6">
             {/* Post Types */}
             <div>
-              <Label className="text-blue-800 font-medium">Jenis Postingan</Label>
+              <Label className="text-blue-800 font-medium">Post Type</Label>
               <div className="flex flex-wrap gap-2 mt-2">
                 {postTypes.map((type) => (
                   <Badge
                     key={type.value}
                     variant={activeFilters.postTypes.includes(type.value) ? "default" : "outline"}
-                    className={`cursor-pointer ${
-                      activeFilters.postTypes.includes(type.value) 
-                        ? 'bg-blue-600 hover:bg-blue-700' 
-                        : 'hover:bg-blue-50'
-                    }`}
+                    className={`cursor-pointer ${activeFilters.postTypes.includes(type.value)
+                      ? 'bg-blue-600 hover:bg-blue-700'
+                      : 'hover:bg-blue-50'
+                      }`}
                     onClick={() => handlePostTypeToggle(type.value)}
                   >
                     <type.icon className="h-3 w-3 mr-1" />
@@ -809,11 +810,10 @@ export default function TimelineFeed() {
                     <Badge
                       key={subject}
                       variant={activeFilters.subjects.includes(subject) ? "default" : "outline"}
-                      className={`cursor-pointer ${
-                        activeFilters.subjects.includes(subject) 
-                          ? 'bg-blue-600 hover:bg-blue-700' 
-                          : 'hover:bg-blue-50'
-                      }`}
+                      className={`cursor-pointer ${activeFilters.subjects.includes(subject)
+                        ? 'bg-blue-600 hover:bg-blue-700'
+                        : 'hover:bg-blue-50'
+                        }`}
                       onClick={() => handleSubjectToggle(subject)}
                     >
                       {subject}
@@ -888,13 +888,12 @@ export default function TimelineFeed() {
 
       {/* Timeline Posts */}
       {filteredPosts.map((post) => (
-        <Card key={post.id} className={`hover:shadow-md transition-shadow ${
-          post.type === 'helper_available' 
-            ? 'bg-green-50 border-green-200' 
-            : post.type === 'requester_needs_help' || post.type === 'assignment_posted'
+        <Card key={post.id} className={`hover:shadow-md transition-shadow ${post.type === 'helper_available'
+          ? 'bg-green-50 border-green-200'
+          : post.type === 'requester_needs_help' || post.type === 'assignment_posted'
             ? 'bg-orange-50 border-orange-200'
             : 'bg-white'
-        }`}>
+          }`}>
           <CardHeader className="pb-3">
             <div className="flex items-start justify-between">
               <div className="flex items-center space-x-3">
@@ -934,23 +933,23 @@ export default function TimelineFeed() {
               </div>
             </div>
           </CardHeader>
-          
+
           <CardContent className="space-y-4">
             <p className="text-sm">{post.content}</p>
-            
+
             {post.subject && (
               <div className="flex items-center space-x-2 text-sm">
                 <User className="h-4 w-4 text-muted-foreground" />
                 <span className="font-medium">{post.subject}</span>
               </div>
             )}
-            
+
             {post.price && (
               <div className="flex items-center space-x-2 text-sm">
                 <span className="font-medium text-green-600">
-                  {post.price_type === 'free' ? 'Free' : 
-                   post.price_type === 'voluntary' ? 'Voluntary Contributions' :
-                   `${formatRupiah(post.price)}${pricingTypeSuffix[post.price_type || '']}`
+                  {post.price_type === 'free' ? 'Free' :
+                    post.price_type === 'voluntary' ? 'Voluntary Contributions' :
+                      `${formatRupiah(post.price)}${pricingTypeSuffix[post.price_type || '']}`
                   }
                 </span>
                 {post.bids && post.bids > 0 && (
@@ -960,7 +959,7 @@ export default function TimelineFeed() {
                 )}
               </div>
             )}
-            
+
             {/* MEET DEMAND Status */}
             {post.status === 'MEET DEMAND' && (
               <div className="flex items-center space-x-2">
@@ -973,7 +972,7 @@ export default function TimelineFeed() {
                 </span>
               </div>
             )}
-            
+
             {/* Action Buttons */}
             <div className="flex items-center justify-between pt-3 border-t">
               <div className="flex items-center space-x-4">
@@ -986,7 +985,7 @@ export default function TimelineFeed() {
                     unique_id: post.unique_id,
                     shouldShowBadge
                   });
-                  
+
                   if (shouldShowBadge) {
                     return (
                       <Badge
@@ -1016,7 +1015,7 @@ export default function TimelineFeed() {
                   <Heart className={`h-4 w-4 ${post.is_liked ? 'fill-current' : ''}`} />
                   <span>{post.likes}</span>
                 </Button>
-                
+
                 <Button
                   variant="ghost"
                   size="sm"
@@ -1026,7 +1025,7 @@ export default function TimelineFeed() {
                   <MessageCircle className="h-4 w-4" />
                   <span>{post.comments}</span>
                 </Button>
-                
+
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -1065,7 +1064,7 @@ export default function TimelineFeed() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                
+
                 <Button
                   variant="ghost"
                   size="sm"
@@ -1076,45 +1075,45 @@ export default function TimelineFeed() {
                   <span>{post.is_bookmarked ? 'Bookmarked' : 'Bookmark'}</span>
                 </Button>
 
-                 {/* Nego/Meet Demand Button */}
-                 {post.status === 'MEET DEMAND' ? (
-                   <Button
-                     variant="outline"
-                     size="sm"
-                     disabled
-                     className="flex items-center space-x-1 bg-green-100 text-green-800 border-green-300 cursor-not-allowed"
-                   >
-                     <Handshake className="h-4 w-4" />
-                     <span>Meet Demand</span>
-                   </Button>
-                 ) : (
-                   <Button
-                     variant="default"
-                     size="sm"
-                     onClick={() => handleDeal(post)}
-                     className="flex items-center space-x-1 bg-orange-600 text-white hover:bg-orange-700 font-bold mr-2"
-                   >
-                     <Wrench className="h-4 w-4" />
-                     <span>NEGO</span>
-                   </Button>
-                 )}
+                {/* Nego/Meet Demand Button */}
+                {post.status === 'MEET DEMAND' ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled
+                    className="flex items-center space-x-1 bg-green-100 text-green-800 border-green-300 cursor-not-allowed"
+                  >
+                    <Handshake className="h-4 w-4" />
+                    <span>Meet Demand</span>
+                  </Button>
+                ) : (
+                  <Button
+                    variant="default"
+                    size="sm"
+                    onClick={() => handleDeal(post)}
+                    className="flex items-center space-x-1 bg-orange-600 text-white hover:bg-orange-700 font-bold mr-2"
+                  >
+                    <Wrench className="h-4 w-4" />
+                    <span>NEGO</span>
+                  </Button>
+                )}
               </div>
             </div>
           </CardContent>
         </Card>
       ))}
-      
+
       {filteredPosts.length === 0 && (
         <div className="text-center py-8">
           <p className="text-muted-foreground">
-            {activeFilterCount > 0 
+            {activeFilterCount > 0
               ? "No posts match your current filters. Try adjusting your search criteria."
               : "No posts yet. Be the first to share!"
             }
           </p>
           {activeFilterCount > 0 && (
-            <Button 
-              variant="outline" 
+            <Button
+              variant="outline"
               onClick={clearAllFilters}
               className="mt-4"
             >

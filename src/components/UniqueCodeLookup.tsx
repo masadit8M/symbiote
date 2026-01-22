@@ -18,7 +18,7 @@ export default function UniqueCodeLookup() {
     if (!code.trim()) {
       toast({
         title: "Error",
-        description: "Silakan masukkan kode unik",
+        description: "Please enter a unique code",
         variant: "destructive",
       });
       return;
@@ -37,14 +37,14 @@ export default function UniqueCodeLookup() {
     if (decoded) {
       setDecodedData(decoded);
       toast({
-        title: "Berhasil",
-        description: "Data berhasil ditemukan",
+        title: "Success",
+        description: "Data found successfully",
       });
     } else {
       setDecodedData(null);
       toast({
         title: "Error",
-        description: "Gagal mendekode kode unik",
+        description: "Failed to decode unique code",
         variant: "destructive",
       });
     }
@@ -62,17 +62,17 @@ export default function UniqueCodeLookup() {
     } catch (error) {
       toast({
         title: "Error",
-        description: "Gagal menyalin kode",
+        description: "Failed to copy code",
         variant: "destructive",
       });
     }
   };
 
   const formatPricing = (type: string, amount: number | null) => {
-    if (!amount) return "Hubungi untuk informasi harga";
+    if (!amount) return "Contact for price information";
     const pricingTypes = [
-      { value: "free", label: "Gratis", suffix: "" },
-      { value: "hourly", label: "Per Jam", suffix: "/jam" },
+      { value: "free", label: "Free", suffix: "" },
+      { value: "hourly", label: "Per Hour", suffix: "/hour" },
       { value: "daily", label: "Per Hari", suffix: "/hari" },
       { value: "weekly", label: "Per Minggu", suffix: "/minggu" },
       { value: "monthly", label: "Per Bulan", suffix: "/bulan" },
@@ -91,7 +91,7 @@ export default function UniqueCodeLookup() {
       <div className="text-center">
         <h2 className="text-2xl font-bold mb-2">Unique Code Lookup</h2>
         <p className="text-muted-foreground">
-          Masukkan kode unik untuk melihat semua detail postingan asli
+          Enter a unique code to view all details of the original post
         </p>
       </div>
 
@@ -105,7 +105,7 @@ export default function UniqueCodeLookup() {
         <CardContent className="space-y-4">
           <div className="flex space-x-2">
             <Input
-              placeholder="Masukkan kode unik (contoh: HENGFF66MDKXRUL3)"
+              placeholder="Enter unique code (e.g.: HENGFF66MDKXRUL3)"
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               className="flex-1"

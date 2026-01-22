@@ -9,17 +9,17 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { 
-  HandHeart, 
-  Users, 
-  DollarSign, 
-  MapPin, 
-  BookOpen, 
-  Clock, 
-  Star, 
-  Gift, 
-  Calendar, 
-  Activity, 
+import {
+  HandHeart,
+  Users,
+  DollarSign,
+  MapPin,
+  BookOpen,
+  Clock,
+  Star,
+  Gift,
+  Calendar,
+  Activity,
   Heart,
   Wrench,
   Sparkles,
@@ -48,7 +48,7 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
   const { user } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
-  
+
   // Helper settings
   const [isHelper, setIsHelper] = useState(false);
   const [helperCategories, setHelperCategories] = useState<string[]>([]);
@@ -57,7 +57,7 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
   const [helperPricingAmount, setHelperPricingAmount] = useState("");
   const [helperLocation, setHelperLocation] = useState("");
   const [helperExperience, setHelperExperience] = useState("");
-  
+
   // Requester settings
   const [isRequester, setIsRequester] = useState(false);
   const [requesterCategories, setRequesterCategories] = useState<string[]>([]);
@@ -66,7 +66,7 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
   const [requesterBudget, setRequesterBudget] = useState("");
   const [requesterUrgency, setRequesterUrgency] = useState<"low" | "medium" | "high">("medium");
   const [requesterLocation, setRequesterLocation] = useState("");
-  
+
   // Common settings
   const [isLoading, setIsLoading] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
@@ -75,17 +75,17 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
   const categoryCards: CategoryCard[] = [
     {
       id: "craftsman",
-      title: "Tukang",
+      title: "Craftsman",
       icon: Wrench,
       color: "bg-orange-100 border-orange-200 text-orange-800",
       categories: [
-        "Tukang Listrik", "Tukang Ledeng", "Tukang Reparasi Serba Bisa", "Tukang Kayu", 
+        "Tukang Listrik", "Tukang Ledeng", "Tukang Reparasi Serba Bisa", "Tukang Kayu",
         "Tukang Batu", "Tukang Sumur", "Tukang Pompa Air", "Tukang Serabutan"
       ]
     },
     {
       id: "cleaning",
-      title: "Layanan Kebersihan",
+      title: "Cleaning Services",
       icon: Sparkles,
       color: "bg-blue-100 border-blue-200 text-blue-800",
       categories: [
@@ -94,7 +94,7 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
     },
     {
       id: "education",
-      title: "Mahasiswa/Dosen/Tutor",
+      title: "Student/Teacher/Tutor",
       icon: GraduationCap,
       color: "bg-green-100 border-green-200 text-green-800",
       categories: [
@@ -102,7 +102,7 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
         "Engineering", "Economics", "Psychology", "History", "Literature",
         "Languages", "Art", "Music", "Business", "Statistics", "Programming",
         "Web Development", "Mobile Development", "Data Science", "Machine Learning",
-        "Dance", "Singing", "Quran Recitation", "Sports", "Literacy", 
+        "Dance", "Singing", "Quran Recitation", "Sports", "Literacy",
         "Robotics", "Coding", "Comic Book Creation"
       ]
     },
@@ -112,50 +112,50 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
       icon: Briefcase,
       color: "bg-purple-100 border-purple-200 text-purple-800",
       categories: [
-        "Pekerja Paruh Waktu", "Pekerja Kafe/Restoran Lepas", "Sopir Sewa",
-        "Pemandu Camping/Hiking/Gunung", "Pemandu Rekreasi", "Penyelenggara Acara",
-        "Pemandu Wisata", "Satpam/Keamanan", "Koki/Pembuat Roti/Pastry",
-        "Kurir Pengiriman", "Joki Burung", "Penonton Berbayar", "Pemandu Sorak",
-        "Pelayan", "Agen Tiket", "Makelar", "Resepsionis"
+        "Part-time Worker", "Casual Cafe/Restaurant Worker", "Rental Driver",
+        "Camping/Hiking/Mountain Guide", "Recreation Guide", "Event Organizer",
+        "Tour Guide", "Security Guard", "Chef/Baker/Pastry Maker",
+        "Delivery Courier", "Bird Jockey", "Paid Audience", "Cheerleader",
+        "Waiter", "Ticket Agent", "Broker", "Receptionist"
       ]
     },
     {
       id: "formal",
-      title: "Lembaga Formal",
+      title: "Formal Institution",
       icon: Building2,
       color: "bg-red-100 border-red-200 text-red-800",
       categories: [
-        "Lawyer", "Legal Assistance", "Consultant", "Legal Aid", 
+        "Lawyer", "Legal Assistance", "Consultant", "Legal Aid",
         "Mediator", "Notary"
       ]
     }
   ];
 
   const pricingTypes = [
-    { value: "free", label: "Gratis", icon: Gift, suffix: "" },
-    { value: "hourly", label: "Per Jam", icon: Clock, suffix: "/jam" },
-    { value: "daily", label: "Per Hari", icon: Calendar, suffix: "/hari" },
-    { value: "weekly", label: "Per Minggu", icon: Calendar, suffix: "/minggu" },
-    { value: "monthly", label: "Per Bulan", icon: Calendar, suffix: "/bulan" },
-    { value: "per_event", label: "Per Acara", icon: Calendar, suffix: "/acara" },
-    { value: "per_session", label: "Per Sesi", icon: Clock, suffix: "/sesi" },
-    { value: "per_activity", label: "Per Aktivitas", icon: Activity, suffix: "/aktivitas" },
-    { value: "voluntary", label: "Kontribusi Sukarela", icon: Heart, suffix: "" },
-    { value: "fixed", label: "Harga Tetap", icon: DollarSign, suffix: "" },
+    { value: "free", label: "Free", icon: Gift, suffix: "" },
+    { value: "hourly", label: "Per Hour", icon: Clock, suffix: "/hour" },
+    { value: "daily", label: "Per Day", icon: Calendar, suffix: "/day" },
+    { value: "weekly", label: "Per Week", icon: Calendar, suffix: "/week" },
+    { value: "monthly", label: "Per Month", icon: Calendar, suffix: "/month" },
+    { value: "per_event", label: "Per Event", icon: Calendar, suffix: "/event" },
+    { value: "per_session", label: "Per Session", icon: Clock, suffix: "/session" },
+    { value: "per_activity", label: "Per Activity", icon: Activity, suffix: "/activity" },
+    { value: "voluntary", label: "Voluntary Contribution", icon: Heart, suffix: "" },
+    { value: "fixed", label: "Fixed Price", icon: DollarSign, suffix: "" },
   ];
 
   const urgencyLevels = [
-    { value: "low", label: "Rendah", color: "bg-green-100 text-green-800" },
-    { value: "medium", label: "Sedang", color: "bg-yellow-100 text-yellow-800" },
-    { value: "high", label: "Tinggi", color: "bg-red-100 text-red-800" }
+    { value: "low", label: "Low", color: "bg-green-100 text-green-800" },
+    { value: "medium", label: "Medium", color: "bg-yellow-100 text-yellow-800" },
+    { value: "high", label: "High", color: "bg-red-100 text-red-800" }
   ];
 
   const requesterPricingTypes = [
-    { value: "free", label: "Gratis", icon: Gift },
-    { value: "hourly", label: "Per Jam", icon: Clock, suffix: "/jam" },
-    { value: "daily", label: "Per Hari", icon: Calendar, suffix: "/hari" },
-    { value: "fixed", label: "Harga Tetap", icon: DollarSign, suffix: "" },
-    { value: "negotiable", label: "Dapat Dinegosiasikan", icon: MessageSquare, suffix: "" },
+    { value: "free", label: "Free", icon: Gift },
+    { value: "hourly", label: "Per Hour", icon: Clock, suffix: "/hour" },
+    { value: "daily", label: "Per Day", icon: Calendar, suffix: "/day" },
+    { value: "fixed", label: "Fixed Price", icon: DollarSign, suffix: "" },
+    { value: "negotiable", label: "Negotiable", icon: MessageSquare, suffix: "" },
   ];
 
   useEffect(() => {
@@ -168,7 +168,7 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
   const loadExistingProfile = async () => {
     try {
       console.log('Loading profile for user_id:', user?.id);
-      
+
       const { data: profile, error } = await supabase
         .from('profiles')
         .select('*')
@@ -229,14 +229,14 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
 
   const handleCategoryToggle = (category: string, type: 'helper' | 'requester') => {
     if (type === 'helper') {
-      setHelperCategories(prev => 
-        prev.includes(category) 
+      setHelperCategories(prev =>
+        prev.includes(category)
           ? prev.filter(c => c !== category)
           : [...prev, category]
       );
     } else {
-      setRequesterCategories(prev => 
-        prev.includes(category) 
+      setRequesterCategories(prev =>
+        prev.includes(category)
           ? prev.filter(c => c !== category)
           : [...prev, category]
       );
@@ -246,8 +246,8 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
   const handleSaveProfile = async () => {
     if (!user) {
       toast({
-        title: "Error Autentikasi",
-        description: "Silakan masuk untuk menyimpan profil Anda",
+        title: "Authentication Error",
+        description: "Please sign in to save your profile",
         variant: "destructive",
       });
       return;
@@ -258,8 +258,8 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
     // Validation
     if (isHelper && helperCategories.length === 0) {
       toast({
-        title: "Error Validasi",
-        description: "Silakan pilih setidaknya satu kategori untuk layanan pembantu",
+        title: "Validation Error",
+        description: "Please select at least one category for helper services",
         variant: "destructive",
       });
       return;
@@ -267,8 +267,8 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
 
     if (isRequester && requesterCategories.length === 0) {
       toast({
-        title: "Error Validasi",
-        description: "Silakan pilih setidaknya satu kategori yang Anda butuhkan bantuannya",
+        title: "Validation Error",
+        description: "Please select at least one category you need help with",
         variant: "destructive",
       });
       return;
@@ -276,8 +276,8 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
 
     if (isHelper && !helperBio.trim()) {
       toast({
-        title: "Error Validasi",
-        description: "Silakan berikan bio/deskripsi untuk profil pembantu Anda",
+        title: "Validation Error",
+        description: "Please provide a bio/description for your helper profile",
         variant: "destructive",
       });
       return;
@@ -285,8 +285,8 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
 
     if (isRequester && !requesterDescription.trim()) {
       toast({
-        title: "Error Validasi",
-        description: "Silakan jelaskan apa yang Anda butuhkan bantuannya",
+        title: "Validation Error",
+        description: "Please describe what you need help with",
         variant: "destructive",
       });
       return;
@@ -294,8 +294,8 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
 
     if (isHelper && helperPricingType !== 'free' && helperPricingType !== 'voluntary' && !helperPricingAmount) {
       toast({
-        title: "Error Validasi",
-        description: "Silakan masukkan jumlah harga",
+        title: "Validation Error",
+        description: "Please enter a pricing amount",
         variant: "destructive",
       });
       return;
@@ -390,8 +390,8 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
       }
 
       toast({
-        title: "Profil Diperbarui",
-        description: "Profil helper/requester Anda telah berhasil disimpan",
+        title: "Profile Updated",
+        description: "Your helper/requester profile has been successfully saved",
       });
 
       // Create timeline posts
@@ -400,9 +400,9 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
       onComplete?.();
     } catch (error: any) {
       console.error('Error saving profile:', error);
-      
-      let errorMessage = "Gagal menyimpan profil. Silakan coba lagi.";
-      
+
+      let errorMessage = "Failed to save profile. Please try again.";
+
       if (error?.message) {
         errorMessage = error.message;
       } else if (error?.details) {
@@ -410,7 +410,7 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
       } else if (error?.hint) {
         errorMessage = error.hint;
       }
-      
+
       toast({
         title: "Error",
         description: errorMessage,
@@ -439,7 +439,7 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
       // Create helper post if enabled
       if (isHelper && helperCategories.length > 0) {
         const helperContent = `I'm available as a helper for ${helperCategories.join(', ')}. ${helperBio}`;
-        
+
         const helperPost = {
           id: `post_${user.id}_${Date.now()}_helper`,
           type: 'helper_available',
@@ -459,7 +459,7 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
           is_my_post: true,
           is_bookmarked: false
         };
-        
+
         newPosts.push(helperPost);
         console.log('Helper post created:', helperPost);
       }
@@ -467,7 +467,7 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
       // Create requester post if enabled
       if (isRequester && requesterCategories.length > 0) {
         const requesterContent = `I need help with ${requesterCategories.join(', ')}. ${requesterDescription}`;
-        
+
         const requesterPost = {
           id: `post_${user.id}_${Date.now()}_requester`,
           type: 'requester_needs_help',
@@ -487,7 +487,7 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
           is_my_post: true,
           is_bookmarked: false
         };
-        
+
         newPosts.push(requesterPost);
         console.log('Requester post created:', requesterPost);
       }
@@ -497,7 +497,7 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
         for (const post of newPosts) {
           // Remove local-only fields and use the createTimelinePost function
           const { id, is_liked, is_my_post, is_bookmarked, ...supabasePost } = post;
-          
+
           // Import the createTimelinePost function from TimelineFeed
           // Since we can't import it directly, we'll recreate the logic here
           let postDataWithUniqueId = supabasePost;
@@ -505,7 +505,7 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
             const type = supabasePost.type === 'helper_available' ? 'helper' : 'requester';
             const uniqueId = generateUniqueId(type, supabasePost.user_id, supabasePost.subject);
             postDataWithUniqueId = { ...supabasePost, unique_id: uniqueId };
-            
+
             console.log('🔍 Creating helper/requester post with unique ID:', {
               type: supabasePost.type,
               user_id: supabasePost.user_id,
@@ -522,22 +522,22 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
             console.error('Supabase insert error:', error);
             toast({
               title: "Error",
-              description: "Gagal membuat postingan timeline",
+              description: "Failed to create timeline post",
               variant: "destructive",
             });
             return;
           }
         }
         toast({
-          title: "Postingan Timeline Dibuat",
-          description: `${newPosts.length} postingan ditambahkan ke feed timeline`,
+          title: "Timeline Posts Created",
+          description: `${newPosts.length} posts added to timeline feed`,
         });
       }
     } catch (error) {
       console.error('Error creating timeline posts:', error);
       toast({
         title: "Error",
-        description: "Gagal membuat postingan timeline",
+        description: "Failed to create timeline post",
         variant: "destructive",
       });
     }
@@ -551,7 +551,7 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
 
   const formatPricing = (type: string, amount: string) => {
     const typeObj = pricingTypes.find(t => t.value === type);
-    if (!amount) return "Hubungi untuk informasi harga";
+    if (!amount) return "Contact for price information";
     return `${formatRupiah(amount)}${typeObj ? typeObj.suffix : ''}`;
   };
 
@@ -567,7 +567,7 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
   const renderCategoryCards = (type: 'helper' | 'requester') => {
     const selectedCategories = type === 'helper' ? helperCategories : requesterCategories;
     const colorScheme = type === 'helper' ? 'green' : 'orange';
-    
+
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {categoryCards.map((card) => (
@@ -584,11 +584,10 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
                   <Badge
                     key={category}
                     variant={selectedCategories.includes(category) ? "default" : "outline"}
-                    className={`cursor-pointer text-xs ${
-                      selectedCategories.includes(category) 
-                        ? `bg-${colorScheme}-600 hover:bg-${colorScheme}-700` 
-                        : 'hover:bg-gray-50'
-                    }`}
+                    className={`cursor-pointer text-xs ${selectedCategories.includes(category)
+                      ? `bg-${colorScheme}-600 hover:bg-${colorScheme}-700`
+                      : 'hover:bg-gray-50'
+                      }`}
                     onClick={() => handleCategoryToggle(category, type)}
                   >
                     {category}
@@ -824,7 +823,7 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
           disabled={isLoading || (!isHelper && !isRequester)}
           className="px-8"
         >
-          {isLoading ? "Menyimpan..." : "Simpan Profil & Buat Postingan"}
+          {isLoading ? "Saving..." : "Save Profile & Create Post"}
         </Button>
       </div>
 
@@ -832,24 +831,24 @@ export default function HelperRequesterSetup({ onComplete }: HelperRequesterSetu
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8">
         <Card className="bg-blue-50 border-blue-200">
           <CardContent className="pt-6">
-            <h4 className="font-medium text-blue-800 mb-2">Cara kerjanya</h4>
+            <h4 className="font-medium text-blue-800 mb-2">How it works</h4>
             <ul className="text-sm text-blue-700 space-y-1">
-              <li>• Postingan Anda akan muncul di feed timeline</li>
-              <li>• Pengguna lain dapat menawar, bookmark, atau menghubungi Anda</li>
-              <li>• Anda dapat memperbarui profil Anda kapan saja</li>
-              <li>• Opsi iklan premium akan segera hadir!</li>
+              <li>• Your posts will appear in the timeline feed</li>
+              <li>• Other users can bid, bookmark, or contact you</li>
+              <li>• You can update your profile anytime</li>
+              <li>• Premium advertising options coming soon!</li>
             </ul>
           </CardContent>
         </Card>
 
         <Card className="bg-purple-50 border-purple-200">
           <CardContent className="pt-6">
-            <h4 className="font-medium text-purple-800 mb-2">Fitur Premium</h4>
+            <h4 className="font-medium text-purple-800 mb-2">Premium Features</h4>
             <ul className="text-sm text-purple-700 space-y-1">
-              <li>• Naikkan postingan Anda ke bagian atas feed</li>
-              <li>• Penempatan unggulan untuk visibilitas yang lebih baik</li>
-              <li>• Prioritas dalam hasil pencarian</li>
-              <li>• Analitik dan wawasan lanjutan</li>
+              <li>• Boost your posts to the top of the feed</li>
+              <li>• Featured placement for better visibility</li>
+              <li>• Priority in search results</li>
+              <li>• Advanced analytics and insights</li>
             </ul>
           </CardContent>
         </Card>

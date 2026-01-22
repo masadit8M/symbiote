@@ -73,10 +73,10 @@ const Index = () => {
             Succeed Together
           </h1>
           <p className="text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
-            Connect with fellow students for collaborative learning. Share knowledge, 
+            Connect with fellow students for collaborative learning. Share knowledge,
             find study partners, and excel in your academic journey.
           </p>
-          
+
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Button size="lg" className="text-lg px-8" asChild>
               <a href="/auth">
@@ -96,11 +96,11 @@ const Index = () => {
         <div className="text-center mb-12">
           <h2 className="text-3xl font-bold mb-4">Why Choose Symbiote?</h2>
           <p className="text-muted-foreground max-w-2xl mx-auto">
-            Built specifically for students, by students. Our platform makes finding 
+            Built specifically for students, by students. Our platform makes finding
             and connecting with study partners safe, easy, and effective.
           </p>
         </div>
-        
+
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {features.map((feature, index) => (
             <Card key={index} className="hover:shadow-lg transition-shadow">
@@ -138,37 +138,17 @@ const Index = () => {
         </div>
       </section>
 
-      {/* Test Map Section */}
-      <section className="container mx-auto px-4 py-16">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl font-bold mb-4">Test University Map</h2>
-          <p className="text-muted-foreground max-w-2xl mx-auto">
-            Testing the Google Maps integration for university selection.
-          </p>
-        </div>
-        
-        <div className="max-w-2xl mx-auto">
-          <UniversityMapPicker
-            selectedUniversity={selectedUniversity}
-            onUniversitySelect={setSelectedUniversity}
-          />
-          {selectedUniversity && (
-            <div className="mt-4 p-4 border rounded-md bg-muted">
-              <p className="font-medium">Selected: {selectedUniversity}</p>
-            </div>
-          )}
-        </div>
-      </section>
+
 
       {/* CTA Section */}
       <section className="container mx-auto px-4 py-16 text-center">
         <div className="max-w-2xl mx-auto">
           <h2 className="text-3xl font-bold mb-4">Ready to Transform Your Learning?</h2>
           <p className="text-muted-foreground mb-8">
-            Join thousands of students who are already using Symbiote to enhance 
+            Join thousands of students who are already using Symbiote to enhance
             their academic experience and build lasting study partnerships.
           </p>
-          
+
           <div className="flex items-center justify-center space-x-1 mb-8">
             {[...Array(5)].map((_, i) => (
               <Star key={i} className="h-5 w-5 fill-yellow-400 text-yellow-400" />
@@ -177,7 +157,7 @@ const Index = () => {
               Rated 4.9/5 by students
             </span>
           </div>
-          
+
           <Button size="lg" className="text-lg px-8" asChild>
             <a href="/auth">
               Start Learning Together

@@ -55,8 +55,15 @@ const HelperMarketplace = () => {
         pricing_amount: profile.pricing_amount || null,
       }));
 
-      setHelpers(profiles);
-      setRequesters(profiles);
+      // Filter helpers: users who have set a pricing type
+      const activeHelpers = profiles.filter(p => p.pricing_type !== null && p.pricing_type !== '');
+      
+      // Filter requesters: users who haven't set a pricing type (or we could show everyone here)
+      // For now, let's assume requesters are those who aren't helpers, or just everyone looking for help
+      const activeRequesters = profiles.filter(p => p.pricing_type === null || p.pricing_type === '');
+
+      setHelpers(activeHelpers);
+      setRequesters(activeRequesters);
     } catch (error) {
       console.error('Error fetching profiles:', error);
       toast({

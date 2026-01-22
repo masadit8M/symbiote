@@ -37,6 +37,8 @@ export interface PostNegotiation {
   selectedBidderId?: string;
   dealAmount?: number;
   dealPriceType?: string;
+  // Source of negotiation: 'assignment_mentoring' or 'helper_requester'
+  source?: 'assignment_mentoring' | 'helper_requester';
 }
 
 export const useMultiBidderNegotiation = () => {
@@ -44,7 +46,7 @@ export const useMultiBidderNegotiation = () => {
   const { profile } = useProfile();
   const { toast } = useToast();
   const MAX_BID_ATTEMPTS = 3;
-  
+
   const [negotiations, setNegotiations] = useState<PostNegotiation[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -64,6 +66,7 @@ export const useMultiBidderNegotiation = () => {
     selectedBidderId: raw.selectedBidderId,
     dealAmount: raw.dealAmount,
     dealPriceType: raw.dealPriceType,
+    source: raw.source || 'helper_requester',
   });
 
   // Load negotiations from localStorage
@@ -102,6 +105,7 @@ export const useMultiBidderNegotiation = () => {
     originalPriceType: string;
     ownerId: string;
     ownerName: string;
+    source?: 'assignment_mentoring' | 'helper_requester';
   }): PostNegotiation => {
     // If exists in storage already, return it to prevent overwriting existing bids
     const existingListRaw: any[] = JSON.parse(localStorage.getItem('multiBidderNegotiations') || '[]');
@@ -123,12 +127,13 @@ export const useMultiBidderNegotiation = () => {
       ownerId: postData.ownerId,
       ownerName: postData.ownerName,
       status: 'active',
-      bids: []
+      bids: [],
+      source: postData.source || 'helper_requester'
     };
 
     const updatedNegotiations = [...existingList, newNegotiation];
     saveNegotiations(updatedNegotiations);
-    
+
     return newNegotiation;
   };
 
@@ -141,7 +146,7 @@ export const useMultiBidderNegotiation = () => {
     if (!user || !profile) return null;
 
     let negotiation = getNegotiation(postUniqueCode);
-    
+
     // Create negotiation if it doesn't exist
     if (!negotiation) {
       toast({
@@ -164,7 +169,7 @@ export const useMultiBidderNegotiation = () => {
     }
 
     // Check if user already has a pending bid
-    const existingBid = negotiation.bids.find(bid => 
+    const existingBid = negotiation.bids.find(bid =>
       bid.bidderId === user.id && bid.status === 'pending'
     );
 
@@ -214,7 +219,7 @@ export const useMultiBidderNegotiation = () => {
       n.postUniqueCode === postUniqueCode ? updatedNegotiation : n
     );
     saveNegotiations(updatedNegotiations);
-    
+
     // Create bid notification for the post creator
     const bidNotification = {
       id: Date.now().toString(),
@@ -243,15 +248,15 @@ export const useMultiBidderNegotiation = () => {
         avatar_url: profile.avatar_url || null
       }
     };
-    
+
     // Store bid notification in localStorage
     const existingBidMessages = JSON.parse(localStorage.getItem('bidMessages') || '[]');
     existingBidMessages.push(bidNotification);
     localStorage.setItem('bidMessages', JSON.stringify(existingBidMessages));
-    
+
     // Dispatch event to refresh notifications
     window.dispatchEvent(new CustomEvent('bidNotificationAdded'));
-    
+
     toast({
       title: "Bid Submitted",
       description: `Your bid of Rp ${bidData.amount.toLocaleString()} has been submitted`,
@@ -282,11 +287,11 @@ export const useMultiBidderNegotiation = () => {
       dealPriceType: updatedBids.find(b => b.id === bidId)?.priceType
     };
 
-        const updatedNegotiations = negotiations.map(n => 
+    const updatedNegotiations = negotiations.map(n =>
       n.postUniqueCode === postUniqueCode ? updatedNegotiation : n
     ) as PostNegotiation[];
     saveNegotiations(updatedNegotiations);
-    
+
     // Notify the winning bidder that their bid was accepted and create a simple payment session
     const winnerBid = updatedBids.find(b => b.id === bidId);
     if (winnerBid) {
@@ -334,13 +339,21 @@ export const useMultiBidderNegotiation = () => {
         bidderName: winnerBid.bidderName,
         amount: winnerBid.amount,
         priceType: winnerBid.priceType,
+        subject: negotiation.subject,
+        description: negotiation.description,
         status: 'awaiting_payment',
-        created_at: new Date().toISOString()
+        created_at: new Date().toISOString(),
+        // Transaction type for fee calculation: 'assignment_mentoring' = 2.5%, 'helper_requester' = 5%
+        transactionType: (negotiation.source || 'helper_requester') as 'assignment_mentoring' | 'helper_requester'
       };
+      console.log('💳 Creating payment session:', newSession);
       paymentSessions.push(newSession);
       localStorage.setItem('paymentSessions', JSON.stringify(paymentSessions));
+
+      // Dispatch event to notify other components
+      window.dispatchEvent(new CustomEvent('paymentSessionCreated', { detail: newSession }));
     }
-    
+
     toast({
       title: "Deal Made!",
       description: "You have accepted a bid. Payment can now proceed.",
@@ -378,11 +391,11 @@ export const useMultiBidderNegotiation = () => {
       bids: updatedBids
     };
 
-        const updatedNegotiations = negotiations.map(n => 
+    const updatedNegotiations = negotiations.map(n =>
       n.postUniqueCode === postUniqueCode ? updatedNegotiation : n
     ) as PostNegotiation[];
     saveNegotiations(updatedNegotiations);
-    
+
     // Send counter-offer notification to the original bidder
     const targetBid = updatedBids.find(b => b.id === bidId);
     if (targetBid) {
@@ -419,7 +432,7 @@ export const useMultiBidderNegotiation = () => {
       localStorage.setItem('bidMessages', JSON.stringify(existingBidMessages));
       window.dispatchEvent(new CustomEvent('bidNotificationAdded'));
     }
-    
+
     toast({
       title: "Counter Offer Sent",
       description: "Your counter offer has been sent to the bidder",
@@ -450,7 +463,7 @@ export const useMultiBidderNegotiation = () => {
       dealPriceType: updatedBids.find(b => b.id === bidId)?.counterOffer?.priceType
     };
 
-    const updatedNegotiations: PostNegotiation[] = negotiations.map(n => 
+    const updatedNegotiations: PostNegotiation[] = negotiations.map(n =>
       n.postUniqueCode === postUniqueCode ? updatedNegotiation : n
     );
     saveNegotiations(updatedNegotiations);
