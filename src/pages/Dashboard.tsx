@@ -2,21 +2,29 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogOut, MessageSquare, Calendar, Gavel, HandHeart, Users, BookOpen, Settings, CreditCard } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import {
+  LogOut,
+  MessageSquare,
+  BookOpen,
+  Users,
+  CreditCard,
+  Briefcase,
+  HandHeart,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import MessageNotification from "@/components/MessageNotification";
 import { usePendingSessionRequests } from "@/hooks/usePendingSessionRequests";
-import { supabase } from "@/integrations/supabase/client";
 import HelperRequesterFeed from "@/components/HelperRequesterFeed";
 import BookmarkList from "@/components/BookmarkList";
 import HelperRequesterSetup from "@/components/HelperRequesterSetup";
 import AssignmentMentoring from "@/components/AssignmentMentoring";
 import GroupActivities from "@/components/GroupActivities";
 import PersonalPaymentDashboard from "@/components/PersonalPaymentDashboard";
-// Removed PaymentSettings from dashboard navigation to simplify UX
+import { useModeStore } from "@/lib/modeStore";
 
+type ActiveFeature = 'timeline' | 'assignments' | 'activities' | 'payments';
 
 const Dashboard = () => {
   const { user, signOut } = useAuth();
@@ -24,26 +32,19 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const pendingSessionCount = usePendingSessionRequests();
   const [showSetup, setShowSetup] = useState(false);
-  const [activeFeature, setActiveFeature] = useState<'timeline' | 'assignments' | 'activities' | 'payments'>('timeline');
+  const [activeFeature, setActiveFeature] = useState<ActiveFeature>('timeline');
+
+  // Dual-role store
+  const { activeMode, toggleMode } = useModeStore();
 
   useEffect(() => {
-    // Refresh profile data when component mounts or user changes
-    if (user) {
-      refreshProfile();
-    }
+    if (user) refreshProfile();
   }, [user, refreshProfile]);
 
-  // Debug logging to see what profile data we have
-  useEffect(() => {
-    console.log('Dashboard - Profile data:', profile);
-    console.log('Dashboard - User auth data:', user?.user_metadata);
-  }, [profile, user]);
-
-  // Activate payments view when hash indicates payments
+  // Hash-based routing untuk deep-link ke payments
   useEffect(() => {
     const applyHashRoute = () => {
-      const hash = window.location.hash || '';
-      if (hash.includes('payments')) {
+      if (window.location.hash.includes('payments')) {
         setActiveFeature('payments');
       }
     };
@@ -59,115 +60,156 @@ const Dashboard = () => {
 
   const getInitials = (name: string | undefined) => {
     if (!name) return "U";
-    return name.split(" ").map(n => n[0]).join("").toUpperCase();
+    return name.split(" ").map((n) => n[0]).join("").toUpperCase();
   };
 
-  // Navigation handlers for each card
-  const goToSessions = () => navigate("/sessions");
-  const goToPartners = () => navigate("/partners");
-  const goToMessages = () => navigate("/messages");
-  const goToRatings = () => navigate("/ratings");
-
-  // Handler for clicking the badge
-  const goToPendingRequests = () => {
-    navigate("/sessions#pending");
-    // Optionally, you can implement scrolling to the pending section in StudySessions.tsx
-  };
+  const displayName =
+    profile?.full_name || user?.user_metadata?.full_name || "Kamu";
+  const firstName = displayName.split(" ")[0];
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <h1 className="text-2xl font-bold text-primary">Symbiote</h1>
+      {/* ── Header ─────────────────────────────────────────────────────────── */}
+      <header className="border-b bg-card sticky top-0 z-40">
+        <div className="container mx-auto px-4 py-3 flex items-center justify-between gap-4">
+          {/* Brand */}
+          <div className="flex items-center gap-3 flex-shrink-0">
+            <h1 className="text-xl font-bold text-primary">Symbiote</h1>
           </div>
-          <div className="flex items-center space-x-4">
-            <Avatar>
-              <AvatarImage src={profile?.avatar_url || undefined} alt="Profile picture" />
-              <AvatarFallback className="bg-primary text-primary-foreground">
-                {getInitials(profile?.full_name || user?.user_metadata?.full_name)}
-              </AvatarFallback>
-            </Avatar>
-            <div className="hidden md:block cursor-pointer hover:bg-muted/50 p-2 rounded-md transition-colors" onClick={() => navigate("/profile")}>
-              <p className="font-medium">{profile?.full_name || user?.user_metadata?.full_name || "User"}</p>
-              <p className="text-sm text-muted-foreground">{user?.email}</p>
-              <p className="text-xs text-orange-600">Complete your profile</p>
-            </div>
 
-            <div className="relative cursor-pointer hover:bg-muted/50 p-2 rounded-md transition-colors" onClick={() => navigate("/messages")}>
+          {/* ── Dual-role toggle ─────────────────────────────────────────── */}
+          <div className="flex items-center gap-1 bg-muted rounded-full p-1">
+            <button
+              onClick={() => useModeStore.getState().setMode('helper')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
+                activeMode === 'helper'
+                  ? 'bg-background shadow text-primary'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <HandHeart className="h-3.5 w-3.5" />
+              Mode Helper
+            </button>
+            <button
+              onClick={() => useModeStore.getState().setMode('requester')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
+                activeMode === 'requester'
+                  ? 'bg-background shadow text-primary'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Briefcase className="h-3.5 w-3.5" />
+              Mode Requester
+            </button>
+          </div>
+
+          {/* Right section */}
+          <div className="flex items-center gap-3 flex-shrink-0">
+            <div
+              className="relative cursor-pointer hover:bg-muted/50 p-2 rounded-md transition-colors"
+              onClick={() => navigate("/messages")}
+            >
               <MessageSquare className="h-5 w-5 text-primary" />
               <MessageNotification />
             </div>
+
+            <div
+              className="hidden md:flex items-center gap-2 cursor-pointer hover:bg-muted/50 px-2 py-1 rounded-md transition-colors"
+              onClick={() => navigate("/profile")}
+            >
+              <Avatar className="h-8 w-8">
+                <AvatarImage src={profile?.avatar_url || undefined} />
+                <AvatarFallback className="bg-primary text-primary-foreground text-sm">
+                  {getInitials(displayName)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="leading-none">
+                <p className="text-sm font-medium">{displayName}</p>
+                <p className="text-xs text-muted-foreground">{user?.email}</p>
+              </div>
+            </div>
+
             <Button variant="outline" size="sm" onClick={handleSignOut}>
-              <LogOut className="h-4 w-4 mr-2" />
-              Sign Out
+              <LogOut className="h-4 w-4 mr-1" />
+              Keluar
             </Button>
           </div>
         </div>
       </header>
 
+      {/* ── Main ───────────────────────────────────────────────────────────── */}
       <div className="container mx-auto px-4 py-8">
-        {/* Welcome Section */}
-        <div className="mb-8 text-center">
-          <h2 className="text-3xl font-bold mb-2">
-            Welcome back, {(profile?.full_name || user?.user_metadata?.full_name)?.split(" ")[0] || "you"}!
+
+        {/* Welcome */}
+        <div className="mb-6">
+          <h2 className="text-2xl font-bold">
+            Selamat datang, {firstName}!{" "}
+            <span className="text-base font-normal text-muted-foreground">
+              ({activeMode === 'helper' ? '🤝 Mode Helper aktif' : '🔍 Mode Requester aktif'})
+            </span>
           </h2>
-          <p className="text-muted-foreground">
-            Ready to offer help or find someone who can help you?
+          <p className="text-muted-foreground text-sm mt-1">
+            {activeMode === 'helper'
+              ? 'Tampilkan keahlianmu dan terima permintaan dari orang yang membutuhkan.'
+              : 'Temukan helper yang tepat atau buat permintaan baru.'}
           </p>
         </div>
 
-
-
-        {/* Feature Navigation */}
-        <div className="mb-6">
-          <div className="flex space-x-2">
-            <Button
-              variant={activeFeature === 'timeline' ? 'default' : 'outline'}
-              onClick={() => setActiveFeature('timeline')}
-              className="flex items-center"
-            >
-              <MessageSquare className="h-4 w-4 mr-2" />
-              Helper/Requester
-            </Button>
-            <Button
-              variant={activeFeature === 'assignments' ? 'default' : 'outline'}
-              onClick={() => setActiveFeature('assignments')}
-              className="flex items-center"
-            >
-              <BookOpen className="h-4 w-4 mr-2" />
-              Assignment Mentoring
-            </Button>
-            <Button
-              variant={activeFeature === 'activities' ? 'default' : 'outline'}
-              onClick={() => setActiveFeature('activities')}
-              className="flex items-center"
-            >
-              <Users className="h-4 w-4 mr-2" />
-              Group Activities
-            </Button>
-            <Button
-              variant={activeFeature === 'payments' ? 'default' : 'outline'}
-              onClick={() => setActiveFeature('payments')}
-              className="flex items-center"
-            >
-              <CreditCard className="h-4 w-4 mr-2" />
-              Payment Dashboard
-            </Button>
-            {/* Payment Settings button removed; Payment Dashboard is the single entry point */}
-
+        {/* ── Mode-aware context banner ─────────────────────────────────── */}
+        {pendingSessionCount > 0 && (
+          <div
+            className="mb-4 p-3 bg-orange-50 border border-orange-200 rounded-lg flex items-center justify-between cursor-pointer hover:bg-orange-100 transition-colors"
+            onClick={() => navigate('/sessions#pending')}
+          >
+            <span className="text-sm text-orange-700">
+              🔔 Ada <strong>{pendingSessionCount}</strong> permintaan sesi yang menunggu respons kamu
+            </span>
+            <Badge className="bg-orange-500 text-white">{pendingSessionCount}</Badge>
           </div>
+        )}
+
+        {/* ── Feature Navigation ────────────────────────────────────────── */}
+        <div className="mb-6 flex flex-wrap gap-2">
+          <Button
+            variant={activeFeature === 'timeline' ? 'default' : 'outline'}
+            onClick={() => setActiveFeature('timeline')}
+            size="sm"
+          >
+            <MessageSquare className="h-4 w-4 mr-2" />
+            {activeMode === 'helper' ? 'Tawarkan Layanan' : 'Temukan Helper'}
+          </Button>
+          <Button
+            variant={activeFeature === 'assignments' ? 'default' : 'outline'}
+            onClick={() => setActiveFeature('assignments')}
+            size="sm"
+          >
+            <BookOpen className="h-4 w-4 mr-2" />
+            Tugas & Proyek
+          </Button>
+          <Button
+            variant={activeFeature === 'activities' ? 'default' : 'outline'}
+            onClick={() => setActiveFeature('activities')}
+            size="sm"
+          >
+            <Users className="h-4 w-4 mr-2" />
+            Aktivitas Kelompok
+          </Button>
+          <Button
+            variant={activeFeature === 'payments' ? 'default' : 'outline'}
+            onClick={() => setActiveFeature('payments')}
+            size="sm"
+          >
+            <CreditCard className="h-4 w-4 mr-2" />
+            Pembayaran
+          </Button>
         </div>
 
-        {/* Active Feature Content */}
+        {/* ── Feature Content ───────────────────────────────────────────── */}
         {activeFeature === 'timeline' && (
           <>
-            {/* Helper/Requester Feed */}
             <div className="mb-8">
               <HelperRequesterFeed />
             </div>
-            {/* Bookmark Lists */}
             <BookmarkList />
           </>
         )}
@@ -190,29 +232,18 @@ const Dashboard = () => {
           </div>
         )}
 
-        {/* Payment Settings view removed from dashboard */}
-
-
-
-        {/* Helper/Requester Setup Modal */}
+        {/* Setup Modal */}
         {showSetup && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
               <div className="p-6">
                 <div className="flex justify-between items-center mb-6">
-                  <h2 className="text-2xl font-bold">Set Up Your Profile</h2>
-                  <Button
-                    variant="ghost"
-                    onClick={() => setShowSetup(false)}
-                    className="text-gray-500 hover:text-gray-700"
-                  >
-                    ✕
-                  </Button>
+                  <h2 className="text-2xl font-bold">Atur Profilmu</h2>
+                  <Button variant="ghost" onClick={() => setShowSetup(false)}>✕</Button>
                 </div>
                 <HelperRequesterSetup
                   onComplete={() => {
                     setShowSetup(false);
-                    // Refresh the profile data
                     refreshProfile();
                   }}
                 />
@@ -220,7 +251,6 @@ const Dashboard = () => {
             </div>
           </div>
         )}
-
       </div>
     </div>
   );

@@ -79,6 +79,11 @@ export default function HelperRequesterFeed() {
   const [isCreating, setIsCreating] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
+  // DB-backed deal status — replaces localStorage 'multiBidderNegotiations' + 'paymentSessions'
+  const [dealCodes, setDealCodes] = useState<Set<string>>(new Set());
+  const [releasedCodes, setReleasedCodes] = useState<Set<string>>(new Set());
+  const [disabledCodes, setDisabledCodes] = useState<Set<string>>(new Set());
+
   const availableCategories = [
     "Mathematics", "Physics", "Chemistry", "Biology", "Computer Science",
     "Engineering", "Economics", "Psychology", "History", "Literature",
@@ -114,7 +119,36 @@ export default function HelperRequesterFeed() {
 
   useEffect(() => {
     fetchTimelinePosts();
+    if (user) fetchDealStatus();
   }, [user, profile]);
+
+  const fetchDealStatus = async () => {
+    const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
+    const [{ data: negs }, { data: sessions }] = await Promise.all([
+      supabase.from('negotiations').select('post_unique_code, status'),
+      supabase.from('payment_sessions').select('unique_code, status, created_at'),
+    ]);
+    if (negs) {
+      setDealCodes(new Set(
+        negs.filter(n => n.status === 'deal_made' || n.status === 'completed')
+            .map(n => String(n.post_unique_code))
+      ));
+    }
+    if (sessions) {
+      setReleasedCodes(new Set(
+        sessions.filter(s => s.status === 'released').map(s => String(s.unique_code))
+      ));
+      setDisabledCodes(new Set(
+        sessions.filter(s => {
+          if (s.status === 'funded' || s.status === 'released') return true;
+          if (s.status === 'awaiting_payment') {
+            return (Date.now() - new Date(s.created_at || 0).getTime()) < threeDaysMs;
+          }
+          return false;
+        }).map(s => String(s.unique_code))
+      ));
+    }
+  };
 
   const fetchTimelinePosts = async () => {
     try {
@@ -200,19 +234,10 @@ export default function HelperRequesterFeed() {
         });
       }
 
-      // Remove posts that have completed and released payments (session finished)
-      try {
-        const localSessionsRaw = localStorage.getItem('paymentSessions') || '[]';
-        const localSessions = JSON.parse(localSessionsRaw);
-        const releasedCodes = new Set(
-          (Array.isArray(localSessions) ? localSessions : [])
-            .filter((s: any) => s?.uniqueCode && (s.status === 'released'))
-            .map((s: any) => s.uniqueCode)
-        );
-        if (releasedCodes.size > 0) {
-          timelinePosts = timelinePosts.filter(p => !p.unique_id || !releasedCodes.has(p.unique_id));
-        }
-      } catch { }
+      // Remove posts where payment has been released (read from DB state)
+      if (releasedCodes.size > 0) {
+        timelinePosts = timelinePosts.filter(p => !p.unique_id || !releasedCodes.has(p.unique_id));
+      }
 
       // Update all posts with current profile names from database
       for (let i = 0; i < timelinePosts.length; i++) {
@@ -287,46 +312,17 @@ export default function HelperRequesterFeed() {
     }
   };
 
-  // Determine if NEGO should be disabled for a post based on deal/payment status
+  // Determine if NEGO should be disabled — reads from DB state (negotiations + payment_sessions)
   const isNegoDisabledForPost = (post: TimelinePost): boolean => {
     if (!post.unique_id) return false;
-    try {
-      const negotiationsRaw = localStorage.getItem('multiBidderNegotiations') || '[]';
-      const negotiations = JSON.parse(negotiationsRaw);
-      const negotiation = (Array.isArray(negotiations) ? negotiations : [])
-        .find((n: any) => n?.postUniqueCode === post.unique_id);
-      if (!negotiation) return false;
-      if (negotiation.status !== 'deal_made') return false;
-
-      const sessionsRaw = localStorage.getItem('paymentSessions') || '[]';
-      const sessions = JSON.parse(sessionsRaw);
-      const session = (Array.isArray(sessions) ? sessions : [])
-        .find((s: any) => s?.uniqueCode === post.unique_id);
-      if (!session) return false;
-
-      if (session.status === 'funded' || session.status === 'released') return true;
-
-      if (session.status === 'awaiting_payment') {
-        const createdAt = new Date(session.created_at || Date.now());
-        const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
-        const withinThreeDays = (Date.now() - createdAt.getTime()) < threeDaysMs;
-        return withinThreeDays; // disabled within 3 days; re-enabled after
-      }
-    } catch { }
-    return false;
+    if (!dealCodes.has(post.unique_id)) return false;
+    return disabledCodes.has(post.unique_id);
   };
 
-  // Check if a post has a deal made (for CLOSED badge display)
+  // Check if a post has a deal made (for CLOSED badge) — reads from DB state
   const isPostClosed = (post: TimelinePost): boolean => {
     if (!post.unique_id) return false;
-    try {
-      const negotiationsRaw = localStorage.getItem('multiBidderNegotiations') || '[]';
-      const negotiations = JSON.parse(negotiationsRaw);
-      const negotiation = (Array.isArray(negotiations) ? negotiations : [])
-        .find((n: any) => n?.postUniqueCode === post.unique_id);
-      return negotiation?.status === 'deal_made';
-    } catch { }
-    return false;
+    return dealCodes.has(post.unique_id);
   };
 
   const createTimelinePost = async (postData: Omit<TimelinePost, 'id' | 'created_at' | 'likes' | 'comments' | 'bids' | 'is_liked' | 'is_my_post' | 'is_bookmarked'>) => {

@@ -32,7 +32,7 @@ const Header = () => {
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
           <Link to="/" className="text-xl font-bold">
-            EduMatch
+            Symbiote
           </Link>
           <div className="flex items-center space-x-4">
             <Link to="/auth">
@@ -48,7 +48,7 @@ const Header = () => {
     <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container mx-auto px-4 h-16 flex items-center justify-between">
         <Link to="/dashboard" className="text-xl font-bold">
-          EduMatch
+          Symbiote
         </Link>
         
         <div className="flex items-center space-x-4">

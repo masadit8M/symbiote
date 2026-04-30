@@ -1,8 +1,26 @@
-import { useState, useEffect } from 'react';
+/**
+ * useMultiBidderNegotiation.tsx — v2 (Supabase)
+ *
+ * Phase 10: Migrasi total dari localStorage ke Supabase.
+ *
+ * Sebelumnya menggunakan:
+ *   localStorage 'multiBidderNegotiations' → public.negotiations
+ *   localStorage 'bidMessages'             → dihapus (Phase 8 Realtime)
+ *   localStorage 'paymentSessions'         → public.payment_sessions
+ *
+ * API surface (return type) tetap sama agar consumer components
+ * tidak perlu banyak berubah, hanya fungsi mutasi jadi async.
+ */
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from './useAuth';
 import { useProfile } from './useProfile';
 import { useToast } from './use-toast';
+import { supabase } from '@/integrations/supabase/client';
 import { generateUniqueCode } from '@/lib/uniqueCodeUtils';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Types (same as before — no change to consumer-facing shapes)
+// ─────────────────────────────────────────────────────────────────────────────
 
 export interface MultiBidderBid {
   id: string;
@@ -14,7 +32,7 @@ export interface MultiBidderBid {
   uniqueCode: string;
   timestamp: string;
   status: 'pending' | 'accepted' | 'rejected' | 'countered';
-  message?: string; // Optional message from bidder
+  message?: string;
   counterOffer?: {
     amount: number;
     priceType: string;
@@ -37,9 +55,60 @@ export interface PostNegotiation {
   selectedBidderId?: string;
   dealAmount?: number;
   dealPriceType?: string;
-  // Source of negotiation: 'assignment_mentoring' or 'helper_requester'
   source?: 'assignment_mentoring' | 'helper_requester';
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DB row → domain type converters
+// ─────────────────────────────────────────────────────────────────────────────
+
+function dbOfferToBid(row: Record<string, unknown>): MultiBidderBid {
+  return {
+    id:           String(row.id),
+    bidderId:     String(row.bidder_id),
+    bidderName:   String(row.bidder_name ?? 'Unknown'),
+    bidderAvatar: row.bidder_avatar_url as string | undefined,
+    amount:       Number(row.amount),
+    priceType:    String(row.price_type),
+    uniqueCode:   String(row.unique_code ?? ''),
+    timestamp:    String(row.created_at ?? new Date().toISOString()),
+    status:       (row.status as MultiBidderBid['status']) ?? 'pending',
+    message:      row.message as string | undefined,
+    counterOffer: row.counter_amount ? {
+      amount:    Number(row.counter_amount),
+      priceType: String(row.counter_price_type ?? ''),
+      message:   row.counter_message as string | undefined,
+    } : undefined,
+  };
+}
+
+function dbRowToNegotiation(
+  row: Record<string, unknown>,
+  offers: Record<string, unknown>[],
+  ownerName: string,
+): PostNegotiation {
+  return {
+    postId:           String(row.id),
+    postUniqueCode:   String(row.post_unique_code),
+    subject:          String(row.subject ?? ''),
+    description:      String(row.description ?? ''),
+    location:         String(row.location ?? ''),
+    originalPrice:    Number(row.original_price ?? 0),
+    originalPriceType:String(row.original_price_type ?? 'hour'),
+    ownerId:          String(row.owner_id),
+    ownerName,
+    status:           (row.status as PostNegotiation['status']) ?? 'active',
+    bids:             offers.map(o => dbOfferToBid(o)),
+    selectedBidderId: row.selected_bidder_id as string | undefined,
+    dealAmount:       row.deal_amount ? Number(row.deal_amount) : undefined,
+    dealPriceType:    row.deal_price_type as string | undefined,
+    source:           (row.source as PostNegotiation['source']) ?? 'helper_requester',
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Hook
+// ─────────────────────────────────────────────────────────────────────────────
 
 export const useMultiBidderNegotiation = () => {
   const { user } = useAuth();
@@ -50,52 +119,73 @@ export const useMultiBidderNegotiation = () => {
   const [negotiations, setNegotiations] = useState<PostNegotiation[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // Normalize raw object to PostNegotiation
-  const normalizeNegotiation = (raw: any): PostNegotiation => ({
-    postId: String(raw.postId),
-    postUniqueCode: raw.postUniqueCode,
-    subject: raw.subject,
-    description: raw.description,
-    location: raw.location,
-    originalPrice: Number(raw.originalPrice || 0),
-    originalPriceType: raw.originalPriceType,
-    ownerId: raw.ownerId,
-    ownerName: raw.ownerName,
-    status: (raw.status || 'active') as PostNegotiation['status'],
-    bids: (raw.bids || []) as MultiBidderBid[],
-    selectedBidderId: raw.selectedBidderId,
-    dealAmount: raw.dealAmount,
-    dealPriceType: raw.dealPriceType,
-    source: raw.source || 'helper_requester',
-  });
+  // ── Load negotiations from DB ──────────────────────────────────────────────
+  const loadNegotiations = useCallback(async () => {
+    if (!user) return;
+    try {
+      setLoading(true);
 
-  // Load negotiations from localStorage
+      // All negotiations where user is owner OR has placed a bid
+      const { data: negRows, error: negErr } = await supabase
+        .from('negotiations')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (negErr) throw negErr;
+
+      const { data: offerRows, error: offerErr } = await supabase
+        .from('bid_offers')
+        .select('*')
+        .order('created_at', { ascending: true });
+      if (offerErr) throw offerErr;
+
+      const result: PostNegotiation[] = (negRows ?? []).map(neg => {
+        const offers = (offerRows ?? []).filter(
+          o => o.negotiation_id === neg.id
+        ) as Record<string, unknown>[];
+        const ownerName = profile?.full_name ?? 'Unknown';
+        return dbRowToNegotiation(neg as Record<string, unknown>, offers, ownerName);
+      });
+
+      setNegotiations(result);
+    } catch (err) {
+      console.error('[useMultiBidderNegotiation] loadNegotiations:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [user, profile]);
+
   useEffect(() => {
     loadNegotiations();
-  }, []);
+  }, [loadNegotiations]);
 
-  const loadNegotiations = () => {
-    const stored = JSON.parse(localStorage.getItem('multiBidderNegotiations') || '[]');
-    const normalized: PostNegotiation[] = (stored as any[]).map(n => normalizeNegotiation(n));
-    setNegotiations(normalized);
+  // ── getNegotiation (sync — from state) ────────────────────────────────────
+  const getNegotiation = (postUniqueCode: string): PostNegotiation | null =>
+    negotiations.find(n => n.postUniqueCode === postUniqueCode) ?? null;
+
+  // ── fetchNegotiation (async — single fetch) ────────────────────────────────
+  const fetchNegotiation = async (postUniqueCode: string): Promise<PostNegotiation | null> => {
+    const { data: negRow, error } = await supabase
+      .from('negotiations')
+      .select('*')
+      .eq('post_unique_code', postUniqueCode)
+      .single();
+    if (error || !negRow) return null;
+
+    const { data: offers } = await supabase
+      .from('bid_offers')
+      .select('*')
+      .eq('negotiation_id', negRow.id)
+      .order('created_at', { ascending: true });
+
+    return dbRowToNegotiation(
+      negRow as Record<string, unknown>,
+      (offers ?? []) as Record<string, unknown>[],
+      profile?.full_name ?? 'Unknown',
+    );
   };
 
-  const saveNegotiations = (newNegotiations: PostNegotiation[]) => {
-    localStorage.setItem('multiBidderNegotiations', JSON.stringify(newNegotiations));
-    setNegotiations(newNegotiations);
-  };
-
-  // Get or create negotiation for a post
-  const getNegotiation = (postUniqueCode: string): PostNegotiation | null => {
-    // Always read from localStorage to avoid stale in-memory state
-    const stored = JSON.parse(localStorage.getItem('multiBidderNegotiations') || '[]');
-    const fromStorage = (stored as any[]).map(n => normalizeNegotiation(n)).find(n => n.postUniqueCode === postUniqueCode);
-    if (fromStorage) return fromStorage;
-    return negotiations.find(n => n.postUniqueCode === postUniqueCode) || null;
-  };
-
-  // Create new negotiation
-  const createNegotiation = (postData: {
+  // ── createNegotiation ─────────────────────────────────────────────────────
+  const createNegotiation = async (postData: {
     postId: string;
     postUniqueCode: string;
     subject: string;
@@ -106,468 +196,329 @@ export const useMultiBidderNegotiation = () => {
     ownerId: string;
     ownerName: string;
     source?: 'assignment_mentoring' | 'helper_requester';
-  }): PostNegotiation => {
-    // If exists in storage already, return it to prevent overwriting existing bids
-    const existingListRaw: any[] = JSON.parse(localStorage.getItem('multiBidderNegotiations') || '[]');
-    const existingList: PostNegotiation[] = existingListRaw.map(n => normalizeNegotiation(n));
-    const existing = existingList.find(n => n.postUniqueCode === postData.postUniqueCode);
-    if (existing) {
-      setNegotiations(existingList);
-      return existing;
+  }): Promise<PostNegotiation | null> => {
+    // Return existing if already in state
+    const existing = getNegotiation(postData.postUniqueCode);
+    if (existing) return existing;
+
+    try {
+      const { data, error } = await supabase
+        .from('negotiations')
+        .upsert(
+          {
+            post_unique_code:    postData.postUniqueCode,
+            subject:             postData.subject,
+            description:         postData.description,
+            location:            postData.location,
+            original_price:      postData.originalPrice,
+            original_price_type: postData.originalPriceType,
+            owner_id:            postData.ownerId,
+            status:              'active',
+            source:              postData.source ?? 'helper_requester',
+          },
+          { onConflict: 'post_unique_code' }
+        )
+        .select()
+        .single();
+      if (error) throw error;
+
+      const newNeg: PostNegotiation = {
+        postId:           String(data.id),
+        postUniqueCode:   data.post_unique_code,
+        subject:          data.subject,
+        description:      data.description,
+        location:         data.location,
+        originalPrice:    Number(data.original_price),
+        originalPriceType:data.original_price_type,
+        ownerId:          data.owner_id,
+        ownerName:        postData.ownerName,
+        status:           data.status,
+        bids:             [],
+        source:           data.source,
+      };
+
+      setNegotiations(prev => {
+        if (prev.some(n => n.postUniqueCode === newNeg.postUniqueCode)) return prev;
+        return [newNeg, ...prev];
+      });
+
+      return newNeg;
+    } catch (err) {
+      console.error('[useMultiBidderNegotiation] createNegotiation:', err);
+      return null;
     }
-
-    const newNegotiation: PostNegotiation = {
-      postId: postData.postId,
-      postUniqueCode: postData.postUniqueCode,
-      subject: postData.subject,
-      description: postData.description,
-      location: postData.location,
-      originalPrice: postData.originalPrice,
-      originalPriceType: postData.originalPriceType,
-      ownerId: postData.ownerId,
-      ownerName: postData.ownerName,
-      status: 'active',
-      bids: [],
-      source: postData.source || 'helper_requester'
-    };
-
-    const updatedNegotiations = [...existingList, newNegotiation];
-    saveNegotiations(updatedNegotiations);
-
-    return newNegotiation;
   };
 
-  // Submit a bid
-  const submitBid = (postUniqueCode: string, bidData: {
-    amount: number;
-    priceType: string;
-    message?: string;
-  }): MultiBidderBid | null => {
+  // ── submitBid ─────────────────────────────────────────────────────────────
+  const submitBid = async (
+    postUniqueCode: string,
+    bidData: { amount: number; priceType: string; message?: string },
+  ): Promise<MultiBidderBid | null> => {
     if (!user || !profile) return null;
 
-    let negotiation = getNegotiation(postUniqueCode);
-
-    // Create negotiation if it doesn't exist
+    // Fetch fresh from DB
+    const negotiation = await fetchNegotiation(postUniqueCode);
     if (!negotiation) {
-      toast({
-        title: "Error",
-        description: "Post not found for negotiation",
-        variant: "destructive"
-      });
+      toast({ title: 'Error', description: 'Post tidak ditemukan', variant: 'destructive' });
       return null;
     }
 
-    // Enforce max attempts per user
+    // Max bid attempts
     const attemptsByUser = negotiation.bids.filter(b => b.bidderId === user.id).length;
     if (attemptsByUser >= MAX_BID_ATTEMPTS) {
       toast({
-        title: "Maximum Bids Reached",
-        description: `You have reached the maximum of ${MAX_BID_ATTEMPTS} bid attempts for this post.`,
-        variant: "destructive"
+        title: 'Batas Bid Tercapai',
+        description: `Maksimal ${MAX_BID_ATTEMPTS} bid per postingan.`,
+        variant: 'destructive',
       });
       return null;
     }
 
-    // Check if user already has a pending bid
-    const existingBid = negotiation.bids.find(bid =>
-      bid.bidderId === user.id && bid.status === 'pending'
-    );
-
-    if (existingBid) {
+    // Existing pending bid
+    if (negotiation.bids.some(b => b.bidderId === user.id && b.status === 'pending')) {
       toast({
-        title: "Bid Already Exists",
-        description: "You already have a pending bid for this post",
-        variant: "destructive"
+        title: 'Bid Sudah Ada',
+        description: 'Kamu sudah punya bid pending untuk postingan ini.',
+        variant: 'destructive',
       });
       return null;
     }
 
-    const newBid: MultiBidderBid = {
-      id: Date.now().toString(),
-      bidderId: user.id,
-      bidderName: profile.full_name || 'Unknown User',
-      bidderAvatar: profile.avatar_url,
-      amount: bidData.amount,
+    const bidUniqueCode = generateUniqueCode({
+      type: 'helper',
+      userId: user.id,
+      subject: negotiation.subject,
+      description: `Bid for ${negotiation.subject}`,
+      location: negotiation.location,
+      price: bidData.amount,
       priceType: bidData.priceType,
-      uniqueCode: generateUniqueCode({
-        type: 'helper',
-        userId: user.id,
-        subject: negotiation.subject,
-        description: `Bid for ${negotiation.subject}`,
-        location: negotiation.location,
-        price: bidData.amount,
-        priceType: bidData.priceType,
-        userName: profile.full_name || 'Unknown User'
-      }),
-      timestamp: new Date().toISOString(),
-      status: 'pending',
-      message: bidData.message
-    };
-
-    // Update negotiation
-    const updatedBids = [...negotiation.bids, newBid];
-    const updatedNegotiation = {
-      ...negotiation,
-      bids: updatedBids,
-      status: 'negotiating' as const
-    };
-
-    // Update based on storage list to avoid racing with unloaded state
-    const listFromStorageRaw: any[] = JSON.parse(localStorage.getItem('multiBidderNegotiations') || '[]');
-    const listFromStorage: PostNegotiation[] = listFromStorageRaw.map(n => normalizeNegotiation(n));
-    const updatedNegotiations: PostNegotiation[] = listFromStorage.map((n) =>
-      n.postUniqueCode === postUniqueCode ? updatedNegotiation : n
-    );
-    saveNegotiations(updatedNegotiations);
-
-    // Create bid notification for the post creator
-    const bidNotification = {
-      id: Date.now().toString(),
-      content: `[BID] Rp ${bidData.amount.toLocaleString()},-/${bidData.priceType} for ${negotiation.subject} - Code: ${postUniqueCode}`,
-      sender_id: user.id,
-      receiver_id: negotiation.ownerId, // Post creator receives the notification
-      created_at: new Date().toISOString(),
-      read_at: null,
-      bidData: {
-        amount: bidData.amount,
-        priceType: bidData.priceType,
-        subject: negotiation.subject,
-        description: negotiation.description,
-        location: negotiation.location,
-        fromUser: profile.full_name || 'Unknown User',
-        fromUserId: user.id,
-        originalPrice: negotiation.originalPrice,
-        originalPriceType: negotiation.originalPriceType,
-        uniqueCode: postUniqueCode,
-        postUniqueCode: postUniqueCode, // Add this as backup
-        message: bidData.message
-      },
-      sender_profile: {
-        user_id: user.id,
-        full_name: profile.full_name || 'Unknown User',
-        avatar_url: profile.avatar_url || null
-      }
-    };
-
-    // Store bid notification in localStorage
-    const existingBidMessages = JSON.parse(localStorage.getItem('bidMessages') || '[]');
-    existingBidMessages.push(bidNotification);
-    localStorage.setItem('bidMessages', JSON.stringify(existingBidMessages));
-
-    // Dispatch event to refresh notifications
-    window.dispatchEvent(new CustomEvent('bidNotificationAdded'));
-
-    toast({
-      title: "Bid Submitted",
-      description: `Your bid of Rp ${bidData.amount.toLocaleString()} has been submitted`,
+      userName: profile.full_name ?? 'Unknown',
     });
 
-    return newBid;
-  };
+    try {
+      // 1) Update negotiation status → negotiating
+      await supabase
+        .from('negotiations')
+        .update({ status: 'negotiating' })
+        .eq('post_unique_code', postUniqueCode)
+        .eq('status', 'active'); // only if still active
 
-  // Accept a specific bid
-  const acceptBid = (postUniqueCode: string, bidId: string): boolean => {
-    const negotiation = getNegotiation(postUniqueCode);
-    if (!negotiation) return false;
+      // 2) Insert bid offer
+      const { data: offerRow, error } = await supabase
+        .from('bid_offers')
+        .insert({
+          negotiation_id:   negotiation.postId,
+          post_unique_code: postUniqueCode,
+          bidder_id:        user.id,
+          bidder_name:      profile.full_name ?? 'Unknown',
+          bidder_avatar_url:profile.avatar_url ?? null,
+          amount:           bidData.amount,
+          price_type:       bidData.priceType,
+          unique_code:      bidUniqueCode,
+          status:           'pending',
+          message:          bidData.message ?? null,
+        })
+        .select()
+        .single();
+      if (error) throw error;
 
-    const updatedBids = negotiation.bids.map(bid => {
-      if (bid.id === bidId) {
-        return { ...bid, status: 'accepted' as const };
-      } else {
-        return { ...bid, status: 'rejected' as const };
-      }
-    });
+      const newBid = dbOfferToBid(offerRow as Record<string, unknown>);
 
-    const updatedNegotiation = {
-      ...negotiation,
-      bids: updatedBids,
-      status: 'deal_made',
-      selectedBidderId: bidId,
-      dealAmount: updatedBids.find(b => b.id === bidId)?.amount,
-      dealPriceType: updatedBids.find(b => b.id === bidId)?.priceType
-    };
+      // Update local state
+      setNegotiations(prev =>
+        prev.map(n =>
+          n.postUniqueCode === postUniqueCode
+            ? { ...n, status: 'negotiating', bids: [...n.bids, newBid] }
+            : n
+        )
+      );
 
-    const updatedNegotiations = negotiations.map(n =>
-      n.postUniqueCode === postUniqueCode ? updatedNegotiation : n
-    ) as PostNegotiation[];
-    saveNegotiations(updatedNegotiations);
-
-    // Notify the winning bidder that their bid was accepted and create a simple payment session
-    const winnerBid = updatedBids.find(b => b.id === bidId);
-    if (winnerBid) {
-      // 1) Push a DEAL notification
-      const dealNotification = {
-        id: Date.now().toString(),
-        content: `[DEAL] Your bid was accepted for ${negotiation.subject} - Code: ${postUniqueCode}`,
-        sender_id: negotiation.ownerId,
-        receiver_id: winnerBid.bidderId,
-        created_at: new Date().toISOString(),
-        read_at: null,
-        bidData: {
-          type: 'deal',
-          amount: winnerBid.amount,
-          priceType: winnerBid.priceType,
-          subject: negotiation.subject,
-          description: negotiation.description,
-          location: negotiation.location,
-          fromUser: negotiation.ownerName,
-          fromUserId: negotiation.ownerId,
-          originalPrice: negotiation.originalPrice,
-          originalPriceType: negotiation.originalPriceType,
-          uniqueCode: postUniqueCode,
-          postUniqueCode: postUniqueCode
-        },
-        sender_profile: {
-          user_id: negotiation.ownerId,
-          full_name: negotiation.ownerName,
-          avatar_url: null
-        }
-      };
-      const existingBidMessages = JSON.parse(localStorage.getItem('bidMessages') || '[]');
-      existingBidMessages.push(dealNotification);
-      localStorage.setItem('bidMessages', JSON.stringify(existingBidMessages));
-      window.dispatchEvent(new CustomEvent('bidNotificationAdded'));
-
-      // 2) Create a lightweight payment session for demo flow
-      const paymentSessions = JSON.parse(localStorage.getItem('paymentSessions') || '[]');
-      const newSession = {
-        id: `ps_${Date.now()}`,
-        uniqueCode: postUniqueCode,
-        ownerId: negotiation.ownerId,
-        ownerName: negotiation.ownerName,
-        bidderId: winnerBid.bidderId,
-        bidderName: winnerBid.bidderName,
-        amount: winnerBid.amount,
-        priceType: winnerBid.priceType,
-        subject: negotiation.subject,
-        description: negotiation.description,
-        status: 'awaiting_payment',
-        created_at: new Date().toISOString(),
-        // Transaction type for fee calculation: 'assignment_mentoring' = 2.5%, 'helper_requester' = 5%
-        transactionType: (negotiation.source || 'helper_requester') as 'assignment_mentoring' | 'helper_requester'
-      };
-      console.log('💳 Creating payment session:', newSession);
-      paymentSessions.push(newSession);
-      localStorage.setItem('paymentSessions', JSON.stringify(paymentSessions));
-
-      // Dispatch event to notify other components
-      window.dispatchEvent(new CustomEvent('paymentSessionCreated', { detail: newSession }));
-    }
-
-    toast({
-      title: "Deal Made!",
-      description: "You have accepted a bid. Payment can now proceed.",
-    });
-
-    return true;
-  };
-
-  // Counter a bid (owner makes counter offer)
-  const counterBid = (postUniqueCode: string, bidId: string, counterData: {
-    amount: number;
-    priceType: string;
-    message?: string;
-  }): boolean => {
-    const negotiation = getNegotiation(postUniqueCode);
-    if (!negotiation) return false;
-
-    const updatedBids = negotiation.bids.map(bid => {
-      if (bid.id === bidId) {
-        return {
-          ...bid,
-          status: 'countered' as const,
-          counterOffer: {
-            amount: counterData.amount,
-            priceType: counterData.priceType,
-            message: counterData.message
-          }
-        };
-      }
-      return bid;
-    });
-
-    const updatedNegotiation = {
-      ...negotiation,
-      bids: updatedBids
-    };
-
-    const updatedNegotiations = negotiations.map(n =>
-      n.postUniqueCode === postUniqueCode ? updatedNegotiation : n
-    ) as PostNegotiation[];
-    saveNegotiations(updatedNegotiations);
-
-    // Send counter-offer notification to the original bidder
-    const targetBid = updatedBids.find(b => b.id === bidId);
-    if (targetBid) {
-      const counterNotification = {
-        id: Date.now().toString(),
-        content: `[COUNTER] Rp ${counterData.amount.toLocaleString()},-/${counterData.priceType} for ${negotiation.subject} - Code: ${postUniqueCode}`,
-        sender_id: negotiation.ownerId,
-        receiver_id: targetBid.bidderId,
-        created_at: new Date().toISOString(),
-        read_at: null,
-        bidData: {
-          amount: counterData.amount,
-          priceType: counterData.priceType,
-          subject: negotiation.subject,
-          description: negotiation.description,
-          location: negotiation.location,
-          fromUser: negotiation.ownerName,
-          fromUserId: negotiation.ownerId,
-          originalPrice: negotiation.originalPrice,
-          originalPriceType: negotiation.originalPriceType,
-          uniqueCode: postUniqueCode,
-          postUniqueCode: postUniqueCode,
-          message: counterData.message,
-          type: 'counter'
-        },
-        sender_profile: {
-          user_id: negotiation.ownerId,
-          full_name: negotiation.ownerName,
-          avatar_url: null
-        }
-      };
-      const existingBidMessages = JSON.parse(localStorage.getItem('bidMessages') || '[]');
-      existingBidMessages.push(counterNotification);
-      localStorage.setItem('bidMessages', JSON.stringify(existingBidMessages));
-      window.dispatchEvent(new CustomEvent('bidNotificationAdded'));
-    }
-
-    toast({
-      title: "Counter Offer Sent",
-      description: "Your counter offer has been sent to the bidder",
-    });
-
-    return true;
-  };
-
-  // Accept counter offer (bidder accepts owner's counter)
-  const acceptCounterOffer = (postUniqueCode: string, bidId: string): boolean => {
-    const negotiation = getNegotiation(postUniqueCode);
-    if (!negotiation) return false;
-
-    const updatedBids = negotiation.bids.map(bid => {
-      if (bid.id === bidId) {
-        return { ...bid, status: 'accepted' as const };
-      } else {
-        return { ...bid, status: 'rejected' as const };
-      }
-    });
-
-    const updatedNegotiation: PostNegotiation = {
-      ...negotiation,
-      bids: updatedBids,
-      status: 'deal_made',
-      selectedBidderId: bidId,
-      dealAmount: updatedBids.find(b => b.id === bidId)?.counterOffer?.amount,
-      dealPriceType: updatedBids.find(b => b.id === bidId)?.counterOffer?.priceType
-    };
-
-    const updatedNegotiations: PostNegotiation[] = negotiations.map(n =>
-      n.postUniqueCode === postUniqueCode ? updatedNegotiation : n
-    );
-    saveNegotiations(updatedNegotiations);
-
-    toast({
-      title: "Counter Offer Accepted!",
-      description: "Deal is made! Payment can now proceed.",
-    });
-
-    return true;
-  };
-
-  // Get bids for a post
-  const getBidsForPost = (postUniqueCode: string): MultiBidderBid[] => {
-    const negotiation = getNegotiation(postUniqueCode);
-    return negotiation?.bids || [];
-  };
-
-  // Hydrate negotiation bids from bid notifications stored in localStorage
-  const syncBidsFromNotifications = (postUniqueCode: string): number => {
-    const negotiation = getNegotiation(postUniqueCode);
-    if (!negotiation) return 0;
-    const bidMessages = JSON.parse(localStorage.getItem('bidMessages') || '[]');
-    if (!Array.isArray(bidMessages)) return 0;
-
-    const existingIds = new Set(negotiation.bids.map(b => b.id));
-    const newBids: MultiBidderBid[] = [];
-
-    for (const msg of bidMessages) {
-      const code = msg?.bidData?.postUniqueCode || msg?.bidData?.uniqueCode || msg?.content?.match(/[A-Z0-9]{12,}/)?.[0];
-      if (code !== postUniqueCode) continue;
-      const candidateId = String(msg.id);
-      if (existingIds.has(candidateId)) continue;
-      if (!msg?.bidData?.amount || !msg?.bidData?.priceType) continue;
-
-      newBids.push({
-        id: candidateId,
-        bidderId: msg.sender_id,
-        bidderName: msg.sender_profile?.full_name || 'Unknown User',
-        bidderAvatar: msg.sender_profile?.avatar_url || undefined,
-        amount: Number(msg.bidData.amount),
-        priceType: msg.bidData.priceType,
-        uniqueCode: msg.bidData.uniqueCode || postUniqueCode,
-        timestamp: msg.created_at || new Date().toISOString(),
-        status: 'pending',
-        message: msg.bidData.message,
+      toast({
+        title: '✅ Bid Dikirim',
+        description: `Bid Rp ${bidData.amount.toLocaleString()} berhasil dikirim`,
       });
+
+      return newBid;
+    } catch (err) {
+      console.error('[useMultiBidderNegotiation] submitBid:', err);
+      toast({ title: 'Error', description: 'Gagal mengirim bid', variant: 'destructive' });
+      return null;
     }
-
-    if (newBids.length === 0) return 0;
-
-    const merged: PostNegotiation = {
-      ...negotiation,
-      bids: [...negotiation.bids, ...newBids],
-      status: negotiation.status === 'active' && newBids.length > 0 ? 'negotiating' : negotiation.status,
-    };
-    const listFromStorageRaw: any[] = JSON.parse(localStorage.getItem('multiBidderNegotiations') || '[]');
-    const listFromStorage: PostNegotiation[] = listFromStorageRaw.map(n => normalizeNegotiation(n));
-    const updatedNegotiations: PostNegotiation[] = listFromStorage.map(n => n.postUniqueCode === postUniqueCode ? merged : n);
-    saveNegotiations(updatedNegotiations);
-    return newBids.length;
   };
 
-  // Get user's current bid for a post
+  // ── acceptBid ─────────────────────────────────────────────────────────────
+  const acceptBid = async (postUniqueCode: string, bidId: string): Promise<boolean> => {
+    const negotiation = await fetchNegotiation(postUniqueCode);
+    if (!negotiation) return false;
+
+    const winnerBid = negotiation.bids.find(b => b.id === bidId);
+    if (!winnerBid) return false;
+
+    try {
+      // 1) Mark winner as accepted, others as rejected
+      await supabase
+        .from('bid_offers')
+        .update({ status: 'rejected' })
+        .eq('post_unique_code', postUniqueCode)
+        .neq('id', bidId);
+
+      await supabase
+        .from('bid_offers')
+        .update({ status: 'accepted' })
+        .eq('id', bidId);
+
+      // 2) Update negotiation → deal_made
+      await supabase
+        .from('negotiations')
+        .update({
+          status:             'deal_made',
+          selected_bidder_id: winnerBid.bidderId,
+          deal_amount:        winnerBid.amount,
+          deal_price_type:    winnerBid.priceType,
+        })
+        .eq('post_unique_code', postUniqueCode);
+
+      // 3) Create payment session in DB
+      await supabase
+        .from('payment_sessions')
+        .insert({
+          unique_code:      postUniqueCode,
+          owner_id:         negotiation.ownerId,
+          bidder_id:        winnerBid.bidderId,
+          amount:           winnerBid.amount,
+          price_type:       winnerBid.priceType,
+          subject:          negotiation.subject,
+          status:           'awaiting_payment',
+          transaction_type: negotiation.source ?? 'helper_requester',
+        })
+        .select()
+        .single();
+      // Non-fatal if payment session insert fails (schema may differ)
+
+      // 4) Update local state
+      await loadNegotiations();
+
+      toast({ title: '🤝 Deal!', description: 'Bid diterima. Proses pembayaran dapat dimulai.' });
+      return true;
+    } catch (err) {
+      console.error('[useMultiBidderNegotiation] acceptBid:', err);
+      toast({ title: 'Error', description: 'Gagal menerima bid', variant: 'destructive' });
+      return false;
+    }
+  };
+
+  // ── counterBid ────────────────────────────────────────────────────────────
+  const counterBid = async (
+    postUniqueCode: string,
+    bidId: string,
+    counterData: { amount: number; priceType: string; message?: string },
+  ): Promise<boolean> => {
+    try {
+      const { error } = await supabase
+        .from('bid_offers')
+        .update({
+          status:             'countered',
+          counter_amount:     counterData.amount,
+          counter_price_type: counterData.priceType,
+          counter_message:    counterData.message ?? null,
+        })
+        .eq('id', bidId);
+      if (error) throw error;
+
+      await loadNegotiations();
+      toast({ title: '↩️ Counter Offer Dikirim', description: 'Tawaran balik sudah dikirim.' });
+      return true;
+    } catch (err) {
+      console.error('[useMultiBidderNegotiation] counterBid:', err);
+      toast({ title: 'Error', description: 'Gagal mengirim counter offer', variant: 'destructive' });
+      return false;
+    }
+  };
+
+  // ── acceptCounterOffer ────────────────────────────────────────────────────
+  const acceptCounterOffer = async (postUniqueCode: string, bidId: string): Promise<boolean> => {
+    const negotiation = await fetchNegotiation(postUniqueCode);
+    if (!negotiation) return false;
+
+    const bid = negotiation.bids.find(b => b.id === bidId);
+    if (!bid?.counterOffer) return false;
+
+    try {
+      await supabase
+        .from('bid_offers')
+        .update({ status: 'rejected' })
+        .eq('post_unique_code', postUniqueCode)
+        .neq('id', bidId);
+
+      await supabase
+        .from('bid_offers')
+        .update({ status: 'accepted' })
+        .eq('id', bidId);
+
+      await supabase
+        .from('negotiations')
+        .update({
+          status:             'deal_made',
+          selected_bidder_id: bid.bidderId,
+          deal_amount:        bid.counterOffer.amount,
+          deal_price_type:    bid.counterOffer.priceType,
+        })
+        .eq('post_unique_code', postUniqueCode);
+
+      await loadNegotiations();
+      toast({ title: '✅ Counter Offer Diterima!', description: 'Deal dibuat! Pembayaran dapat dilanjutkan.' });
+      return true;
+    } catch (err) {
+      console.error('[useMultiBidderNegotiation] acceptCounterOffer:', err);
+      toast({ title: 'Error', description: 'Gagal menerima counter offer', variant: 'destructive' });
+      return false;
+    }
+  };
+
+  // ── Read-only helpers (sync) ───────────────────────────────────────────────
+  const getBidsForPost = (postUniqueCode: string): MultiBidderBid[] =>
+    getNegotiation(postUniqueCode)?.bids ?? [];
+
   const getUserBid = (postUniqueCode: string): MultiBidderBid | null => {
     if (!user) return null;
-    const bids = getBidsForPost(postUniqueCode);
-    return bids.find(bid => bid.bidderId === user.id) || null;
+    return getBidsForPost(postUniqueCode).find(b => b.bidderId === user.id) ?? null;
   };
 
-  // Check if user can bid (no existing pending bid)
   const canUserBid = (postUniqueCode: string): boolean => {
     if (!user) return false;
     const negotiation = getNegotiation(postUniqueCode);
     if (!negotiation) return false;
-    const attemptsByUser = negotiation.bids.filter(b => b.bidderId === user.id).length;
-    if (attemptsByUser >= MAX_BID_ATTEMPTS) return false;
+    const attempts = negotiation.bids.filter(b => b.bidderId === user.id).length;
+    if (attempts >= MAX_BID_ATTEMPTS) return false;
     const userBid = getUserBid(postUniqueCode);
     return !userBid || userBid.status !== 'pending';
   };
 
-  // Get negotiation statistics
   const getNegotiationStats = (postUniqueCode: string) => {
     const negotiation = getNegotiation(postUniqueCode);
     if (!negotiation) return null;
-
-    const totalBids = negotiation.bids.length;
-    const pendingBids = negotiation.bids.filter(b => b.status === 'pending').length;
-    const acceptedBids = negotiation.bids.filter(b => b.status === 'accepted').length;
-    const counteredBids = negotiation.bids.filter(b => b.status === 'countered').length;
-
+    const { bids } = negotiation;
     return {
-      totalBids,
-      pendingBids,
-      acceptedBids,
-      counteredBids,
-      isOwner: negotiation.ownerId === user?.id,
-      isDealMade: negotiation.status === 'deal_made'
+      totalBids:    bids.length,
+      pendingBids:  bids.filter(b => b.status === 'pending').length,
+      acceptedBids: bids.filter(b => b.status === 'accepted').length,
+      counteredBids:bids.filter(b => b.status === 'countered').length,
+      isOwner:      negotiation.ownerId === user?.id,
+      isDealMade:   negotiation.status === 'deal_made',
     };
+  };
+
+  // ── Deprecated no-op (kept for backward compat) ───────────────────────────
+  const syncBidsFromNotifications = (_postUniqueCode: string): number => {
+    console.warn('[useMultiBidderNegotiation] syncBidsFromNotifications: deprecated — use loadNegotiations()');
+    return 0;
   };
 
   return {
     negotiations,
+    loading,
     getNegotiation,
+    fetchNegotiation,
     createNegotiation,
     submitBid,
     acceptBid,
@@ -578,12 +529,12 @@ export const useMultiBidderNegotiation = () => {
     canUserBid,
     getNegotiationStats,
     loadNegotiations,
-    syncBidsFromNotifications,
+    syncBidsFromNotifications, // deprecated no-op
     MAX_BID_ATTEMPTS,
     getUserBidAttempts: (postUniqueCode: string) => {
       const negotiation = getNegotiation(postUniqueCode);
       if (!negotiation || !user) return 0;
       return negotiation.bids.filter(b => b.bidderId === user.id).length;
-    }
+    },
   };
-}; 
+};

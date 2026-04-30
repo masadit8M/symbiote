@@ -156,16 +156,16 @@ export default function PaymentSystem() {
 
   const fetchUserStats = async () => {
     try {
-      // Fetch user's payment transactions
+      // Phase 3 table: transaction_history
       const { data: transactions } = await supabase
-        .from('payment_transactions')
-        .select('*')
+        .from('transaction_history')
+        .select('original_amount, platform_fee, final_amount')
         .eq('payee_id', user?.id)
-        .eq('payment_status', 'paid');
+        .eq('status', 'released');
 
       if (transactions) {
-        const totalEarnings = transactions.reduce((sum, t) => sum + t.amount, 0);
-        const platformFees = transactions.reduce((sum, t) => sum + t.platform_fee, 0);
+        const totalEarnings = transactions.reduce((sum, t) => sum + Number(t.original_amount), 0);
+        const platformFees = transactions.reduce((sum, t) => sum + Number(t.platform_fee), 0);
         const netEarnings = totalEarnings - platformFees;
         
         setUserStats({
@@ -183,15 +183,15 @@ export default function PaymentSystem() {
 
   const fetchPlatformStats = async () => {
     try {
-      // Fetch platform-wide statistics
+      // Phase 3 table: transaction_history (platform-wide stats)
       const { data: transactions } = await supabase
-        .from('payment_transactions')
-        .select('*')
-        .eq('payment_status', 'paid');
+        .from('transaction_history')
+        .select('original_amount, platform_fee, final_amount')
+        .eq('status', 'released');
 
       if (transactions) {
-        const totalRevenue = transactions.reduce((sum, t) => sum + t.platform_fee, 0);
-        const totalAmount = transactions.reduce((sum, t) => sum + t.total_amount, 0);
+        const totalRevenue = transactions.reduce((sum, t) => sum + Number(t.platform_fee), 0);
+        const totalAmount = transactions.reduce((sum, t) => sum + Number(t.original_amount), 0);
         
         setPlatformStats({
           totalRevenue,

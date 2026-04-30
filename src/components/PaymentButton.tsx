@@ -1,24 +1,8 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { CreditCard, Loader2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { CreditCard, Loader2, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { formatRupiah } from '@/lib/utils';
-
-interface MidtransSnap {
-  pay: (token: string, options: {
-    onSuccess: (result: unknown) => void;
-    onPending: (result: unknown) => void;
-    onError: (result: unknown) => void;
-    onClose: () => void;
-  }) => void;
-}
-
-declare global {
-  interface Window {
-    snap?: MidtransSnap;
-  }
-}
+import { calculateFee, formatRupiah } from '@/lib/feeCalculator';
 
 interface PaymentButtonProps {
   sessionId: string;
@@ -30,23 +14,28 @@ interface PaymentButtonProps {
   onError?: (result: unknown) => void;
 }
 
-export const PaymentButton = ({ sessionId, amount, disabled, className, onSuccess, onPending, onError }: PaymentButtonProps) => {
+/**
+ * PaymentButton — sementara menampilkan info biaya + pesan "sedang disiapkan".
+ * Xendit Invoice akan diwire di Phase 2 setelah XENDIT_SECRET_KEY tersedia.
+ */
+export const PaymentButton = ({ amount, disabled, className }: PaymentButtonProps) => {
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
+
+  const fee = calculateFee(amount);
 
   const handlePayment = async () => {
     try {
       setIsLoading(true);
-      // Directly redirect to provided Midtrans Payment Link to avoid server errors
-      window.location.href = 'https://app.midtrans.com/payment-links/1755590515102';
-      return;
-      
-
-    } catch (error) {
-      console.error('Payment error:', error);
       toast({
-        title: "Payment Error",
-        description: "Failed to initiate payment. Please try again.",
+        title: "Pembayaran Sedang Disiapkan",
+        description: "Integrasi Xendit sedang dalam proses. Fitur pembayaran akan segera aktif.",
+      });
+    } catch (error) {
+      console.error('[PaymentButton] error:', error);
+      toast({
+        title: "Terjadi Kesalahan",
+        description: "Gagal memulai pembayaran. Coba lagi beberapa saat.",
         variant: "destructive",
       });
     } finally {
@@ -54,39 +43,41 @@ export const PaymentButton = ({ sessionId, amount, disabled, className, onSucces
     }
   };
 
-  // Calculate total with platform fee
-  const platformFee = Math.floor(amount * 0.05);
-  const totalAmount = amount + platformFee;
-
   return (
     <div className="space-y-2">
-      <div className="text-sm text-muted-foreground">
+      {/* Rincian biaya */}
+      <div className="text-sm text-muted-foreground space-y-1 rounded-md border p-3 bg-muted/40">
         <div className="flex justify-between">
-          <span>Session fee:</span>
-          <span>Rp {formatRupiah(amount)}</span>
+          <span>Biaya sesi:</span>
+          <span>{formatRupiah(fee.sessionFee)}</span>
         </div>
         <div className="flex justify-between">
-          <span>Platform fee (5%):</span>
-          <span>Rp {formatRupiah(platformFee)}</span>
+          <span>Biaya platform ({fee.feePercent}%):</span>
+          <span>{formatRupiah(fee.platformFee)}</span>
         </div>
-        <div className="flex justify-between font-semibold border-t pt-1">
-          <span>Total:</span>
-          <span>Rp {formatRupiah(totalAmount)}</span>
+        <div className="flex justify-between font-semibold border-t pt-1 mt-1">
+          <span>Total dibayar:</span>
+          <span>{formatRupiah(fee.sessionFee)}</span>
+        </div>
+        <div className="flex justify-between text-xs text-green-600">
+          <span>Helper menerima:</span>
+          <span>{formatRupiah(fee.helperReceives)}</span>
         </div>
       </div>
-      
+
       <Button
         onClick={handlePayment}
         disabled={disabled || isLoading}
         className={className}
         size="sm"
+        variant="outline"
       >
         {isLoading ? (
           <Loader2 className="h-4 w-4 animate-spin mr-2" />
         ) : (
-          <CreditCard className="h-4 w-4 mr-2" />
+          <Clock className="h-4 w-4 mr-2" />
         )}
-        {isLoading ? "Processing..." : "Pay Now"}
+        {isLoading ? "Menyiapkan..." : "Pembayaran Segera Hadir"}
       </Button>
     </div>
   );

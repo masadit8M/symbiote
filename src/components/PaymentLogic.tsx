@@ -170,20 +170,18 @@ export default function PaymentLogic() {
       // Calculate final amount (use the higher rate or average)
       const finalAmount = Math.max(session.helper_rate, session.requester_rate);
       
-      // Create payment transaction
+      // Create payment transaction — Phase 3 table: transaction_history
+      const platformFee = Math.floor(finalAmount * 0.05);
       const { error: paymentError } = await supabase
-        .from('payment_transactions')
+        .from('transaction_history')
         .insert([{
           session_id: session.id,
           payer_id: session.requester_id,
           payee_id: session.helper_id,
-          amount: finalAmount,
-          platform_fee: Math.floor(finalAmount * 0.05), // 5% platform fee
-          total_amount: finalAmount + Math.floor(finalAmount * 0.05),
-          payment_status: 'paid',
-          service_type: 'tutoring',
-          midtrans_order_id: `session_${session.id}_${Date.now()}`,
-          paid_at: new Date().toISOString()
+          original_amount: finalAmount,
+          platform_fee: platformFee,
+          final_amount: finalAmount - platformFee,
+          status: 'released',
         }]);
 
       if (paymentError) throw paymentError;

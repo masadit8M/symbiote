@@ -34,6 +34,7 @@ import { useToast } from '@/hooks/use-toast';
 import { formatRupiah } from '@/lib/utils';
 import { EditableCard } from './EditableCard';
 import { useNegotiation } from '@/hooks/useNegotiation';
+import { useBids } from '@/hooks/useBids';
 
 type PrivateMessage = {
   id: string;
@@ -113,9 +114,14 @@ export default function PrivateChat({ partnerId, initialUniqueCode }: PrivateCha
   const [showBidForm, setShowBidForm] = useState(false);
   const [bidAmount, setBidAmount] = useState('');
   const [bidPriceType, setBidPriceType] = useState('hourly');
-  const [bidCount, setBidCount] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Bids dari DB (bukan localStorage)
+  const { bids: dbBids, myBidCount, submitBid: submitBidToDB } = useBids({
+    post_id: postDetails?.postId,
+    post_type: postDetails?.type === 'assignment' ? 'assignment' : 'timeline',
+  } as any);
 
   useEffect(() => {
     if (!user || !partnerId) return;
@@ -198,25 +204,14 @@ export default function PrivateChat({ partnerId, initialUniqueCode }: PrivateCha
           return;
         }
         
-        // Filter messages to only show regular messages between current user and partner
-        const filteredMessages = msgs?.filter(msg => {
-          // Only include regular messages, not bid messages
-          return !msg.content.startsWith('[BID]') && 
-                 ((msg.sender_id === user.id && msg.receiver_id === partnerId) ||
-                  (msg.sender_id === partnerId && msg.receiver_id === user.id));
-        }) || [];
+        // Regular messages dari DB saja (bids kini di tabel bids)
+        const filteredMessages = msgs?.filter(msg =>
+          !msg.content.startsWith('[BID]') &&
+          ((msg.sender_id === user.id && msg.receiver_id === partnerId) ||
+           (msg.sender_id === partnerId && msg.receiver_id === user.id))
+        ) || [];
         
-        // Get bid messages from localStorage (NO DATABASE)
-        const bidMessages = JSON.parse(localStorage.getItem('bidMessages') || '[]');
-        const relevantBids = bidMessages.filter((bid: any) => 
-          (bid.sender_id === user.id && bid.receiver_id === partnerId) ||
-          (bid.sender_id === partnerId && bid.receiver_id === user.id)
-        );
-        
-        // Combine regular messages and bid messages
-        const allMessages = [...filteredMessages, ...relevantBids];
-        
-        // Get profiles for regular messages only
+        // Get profiles for messages
         const senderIds = Array.from(new Set(filteredMessages.map(m => m.sender_id)));
         let profileMap: Record<string, Profile> = {};
         
@@ -231,16 +226,10 @@ export default function PrivateChat({ partnerId, initialUniqueCode }: PrivateCha
           }
         }
         
-        // Combine messages with profiles
-        const messagesWithProfiles = allMessages.map(m => {
-          if (m.sender_profile) {
-            // This is a bid message from localStorage
-            return m;
-          } else {
-            // This is a regular message from database
-            return { ...m, sender_profile: profileMap[m.sender_id] };
-          }
-        });
+        const messagesWithProfiles = filteredMessages.map(m => ({
+          ...m,
+          sender_profile: profileMap[m.sender_id],
+        }));
         
         setMessages(messagesWithProfiles);
       } catch (error) {
@@ -603,82 +592,37 @@ export default function PrivateChat({ partnerId, initialUniqueCode }: PrivateCha
   };
 
   const handleSubmitBid = async () => {
-    if (!bidAmount || !postDetails) {
-      toast({
-        title: "Error",
-        description: "Please enter a valid bid amount",
-        variant: "destructive",
-      });
+    if (!bidAmount || !postDetails || !user) {
+      toast({ title: 'Error', description: 'Masukkan jumlah bid yang valid', variant: 'destructive' });
       return;
     }
 
-    if (bidCount >= 3) {
-      toast({
-        title: "Error",
-        description: "You have already made 3 bids for this post. Maximum bids reached.",
-        variant: "destructive",
-      });
+    if (myBidCount >= 3) {
+      toast({ title: 'Batas Bid Tercapai', description: 'Kamu sudah membuat 3 bid untuk postingan ini.', variant: 'destructive' });
       return;
     }
 
     const bidValue = parseFloat(bidAmount);
-
     if (bidValue <= 0) {
-      toast({
-        title: "Error",
-        description: "Bid amount must be greater than 0",
-        variant: "destructive",
-      });
+      toast({ title: 'Error', description: 'Jumlah bid harus lebih dari 0', variant: 'destructive' });
       return;
     }
 
     try {
-      // Generate unique code for this bid
-      const bidUniqueCode = generateUniqueCode({
-        type: 'helper', // Use helper type for bid
-        userId: user?.id || '',
-        subject: postDetails.subject,
-        description: `Bid for ${postDetails.subject}`,
-        location: postDetails.location,
-        price: bidValue,
-        priceType: bidPriceType,
-        userName: profile?.full_name || 'Unknown User',
+      // Simpan bid ke DB via useBids hook
+      await submitBidToDB({
+        post_id: postDetails?.postId || postDetails?.id || 'unknown',
+        post_type: postDetails?.type === 'assignment' ? 'assignment' : 'timeline',
+        amount: bidValue,
+        price_type: bidPriceType,
+        message: `Bid untuk ${postDetails.subject}`,
       });
 
-      // Create bid message with special format
-      const formattedBid = formatPricing(bidPriceType, bidValue);
-      const bidMessage = `[BID] ${formattedBid} for ${postDetails.subject} - Code: ${bidUniqueCode}`;
-      
-           // Send the bid message directly to the post owner (not to current chat)
-     await sendBidMessage(postDetails.userId, bidMessage, bidUniqueCode, {
-       type: 'bid',
-       amount: bidValue,
-       priceType: bidPriceType,
-       subject: postDetails.subject,
-       description: postDetails.description,
-       location: postDetails.location,
-       fromUser: profile?.full_name || 'Unknown User',
-       fromUserId: user?.id || '',
-     });
-      
-      // Increment bid count
-      setBidCount(prev => prev + 1);
-      
-      // Close the bid form
       setShowBidForm(false);
       setBidAmount('');
-      
-      toast({
-        title: "Bid Sent",
-        description: `Your bid has been sent to ${postDetails.userName}. You have ${3 - bidCount - 1} bids remaining.`,
-      });
     } catch (error) {
-      console.error('Error sending bid:', error);
-      toast({
-        title: "Error",
-        description: "Failed to send bid. Please try again.",
-        variant: "destructive",
-      });
+      console.error('Error submitting bid:', error);
+      // toast sudah ditampilkan di dalam submitBidToDB
     }
   };
 
@@ -766,32 +710,36 @@ export default function PrivateChat({ partnerId, initialUniqueCode }: PrivateCha
 
   const sendBidMessage = async (toUserId: string, message: string, uniqueCode: string, bidData: any) => {
     try {
-      // Create a simple text-based bid message
-      const bidMessageContent = `[BID] ${message} - Code: ${uniqueCode}`;
+      // Store bid as JSON in messages table — persists across refreshes (no localStorage)
+      const payload = JSON.stringify({ _bid: true, text: message, uniqueCode, bidData });
 
-      // Store bid in local storage for now (avoids database issues)
-      const bidInfo = {
-        id: crypto.randomUUID(),
+      const { data: insertedMsg, error } = await supabase
+        .from('messages')
+        .insert({
+          content: payload,
+          sender_id: user?.id || '',
+          session_id: null,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      // Add to local state for immediate display, including bid data for this session
+      const msgForState: any = {
+        ...(insertedMsg || {}),
+        id: insertedMsg?.id || crypto.randomUUID(),
+        content: payload,
         sender_id: user?.id || '',
         receiver_id: toUserId,
-        content: bidMessageContent,
-        bidData: bidData,
-        uniqueCode: uniqueCode,
         created_at: new Date().toISOString(),
         read_at: null,
-        sender_profile: profiles[user?.id || ''] || { user_id: user?.id || '', full_name: 'You', avatar_url: null }
+        _bidData: bidData,
+        _uniqueCode: uniqueCode,
+        sender_profile: profiles[user?.id || ''] || { user_id: user?.id || '', full_name: 'You', avatar_url: null },
       };
+      setMessages(prev => [...prev, msgForState as unknown as MessageWithAttachments]);
 
-      // Store in localStorage
-      const existingBids = JSON.parse(localStorage.getItem('bidMessages') || '[]');
-      existingBids.push(bidInfo);
-      localStorage.setItem('bidMessages', JSON.stringify(existingBids));
-
-      // Add to local state for immediate display
-      setMessages(prev => [...prev, bidInfo as unknown as MessageWithAttachments]);
-      
-      console.log('Bid message stored locally:', bidInfo);
-      
     } catch (error) {
       console.error('Error in sendBidMessage:', error);
       throw error;
@@ -1100,18 +1048,24 @@ export default function PrivateChat({ partnerId, initialUniqueCode }: PrivateCha
                         >
                           {(() => {
                             // Check if this is a bid message (starts with [BID])
-                            if (msg.content.startsWith('[BID]')) {
-                              // Try to get bid data from local storage
-                              const existingBids = JSON.parse(localStorage.getItem('bidMessages') || '[]');
-                              const bidInfo = existingBids.find((bid: any) => bid.id === msg.id);
-                              
+                            if (msg.content.startsWith('[BID]') || (() => { try { return !!(JSON.parse(msg.content)?._bid); } catch { return false; } })()) {
+                              // Parse bid payload: new JSON format or in-memory fallback
+                              let bidPayload: any = null;
+                              try {
+                                const parsed = JSON.parse(msg.content);
+                                if (parsed?._bid) bidPayload = { bidData: parsed.bidData, uniqueCode: parsed.uniqueCode, text: parsed.text };
+                              } catch {}
+                              if (!bidPayload && (msg as any)._bidData) {
+                                bidPayload = { bidData: (msg as any)._bidData, uniqueCode: (msg as any)._uniqueCode, text: msg.content };
+                              }
+                              const bidInfo = bidPayload ? { bidData: bidPayload.bidData, uniqueCode: bidPayload.uniqueCode } : null;
+
                               if (bidInfo && bidInfo.bidData) {
                                 // Set post details if not already set
                                 if (!postDetails && bidInfo.uniqueCode) {
                                   const decoded = decodeUniqueCode(bidInfo.uniqueCode);
                                   if (decoded) {
                                     setPostDetails(decoded);
-                                    console.log('Post details set from bid message:', decoded);
                                   }
                                 }
                                 return (

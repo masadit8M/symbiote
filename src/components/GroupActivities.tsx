@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { useGroupActivities } from '../hooks/useGroupActivities';
 import { Button } from './ui/button';
 import { Card, CardContent, CardHeader } from './ui/card';
 import { Input } from './ui/input';
@@ -17,9 +18,11 @@ import {
   Calendar as CalendarIcon,
   Clock,
   DollarSign,
-  MapPin
+  MapPin,
+  Loader2,
+  RefreshCw,
 } from 'lucide-react';
-import { formatRupiah } from '@/lib/utils';
+import { formatRupiah } from '@/lib/feeCalculator';
 import { Textarea } from './ui/textarea';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Calendar } from './ui/calendar';
@@ -29,31 +32,73 @@ import {
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from "@/components/ui/tooltip"
+} from "@/components/ui/tooltip";
+import { useToast } from '@/hooks/use-toast';
 
-interface GroupActivity {
-  id: string;
-  user_id: string;
-  user_name: string;
-  user_avatar?: string;
-  title: string;
-  description: string;
-  category: 'recreation' | 'study' | 'sports' | 'travel' | 'social';
-  activity_date: string;
-  join_deadline: string;
-  location: string;
-  max_participants: number;
-  current_participants: number;
-  fee: number;
-  is_paid: boolean;
-  status: 'open' | 'full' | 'closed' | 'completed';
-  created_at: string;
-  participants: any[];
-  is_my_activity: boolean;
-  is_joined: boolean;
-}
+// ── Constants ────────────────────────────────────────────────────────────────
 
-interface NewActivity {
+const CATEGORIES = [
+  { value: 'recreation', label: 'Rekreasi' },
+  { value: 'study', label: 'Kelompok Belajar' },
+  { value: 'sports', label: 'Olahraga' },
+  { value: 'travel', label: 'Perjalanan' },
+  { value: 'social', label: 'Sosial' },
+];
+
+const STATUSES = [
+  { value: 'open', label: 'Terbuka' },
+  { value: 'full', label: 'Penuh' },
+  { value: 'closed', label: 'Tertutup' },
+  { value: 'completed', label: 'Selesai' },
+];
+
+const CATEGORY_COLORS: Record<string, string> = {
+  recreation: 'bg-orange-100 text-orange-800 border-orange-200',
+  study: 'bg-blue-100 text-blue-800 border-blue-200',
+  sports: 'bg-green-100 text-green-800 border-green-200',
+  travel: 'bg-purple-100 text-purple-800 border-purple-200',
+  social: 'bg-pink-100 text-pink-800 border-pink-200',
+};
+
+const STATUS_COLORS: Record<string, string> = {
+  open: 'bg-green-100 text-green-800',
+  full: 'bg-yellow-100 text-yellow-800',
+  closed: 'bg-red-100 text-red-800',
+  completed: 'bg-gray-100 text-gray-800',
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  open: 'Terbuka',
+  full: 'Penuh',
+  closed: 'Tertutup',
+  completed: 'Selesai',
+};
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+const formatDate = (dateString: string) =>
+  new Date(dateString).toLocaleDateString('id-ID', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+  });
+
+const formatTime = (dateString: string) =>
+  new Date(dateString).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+
+const formatTimeAgo = (dateString: string) => {
+  const diff = Math.floor((Date.now() - new Date(dateString).getTime()) / (1000 * 60 * 60));
+  if (diff < 1) return 'Baru saja';
+  if (diff < 24) return `${diff} jam lalu`;
+  const days = Math.floor(diff / 24);
+  if (days < 7) return `${days} hari lalu`;
+  return formatDate(dateString);
+};
+
+const getInitials = (name: string) =>
+  name.split(' ').map((n) => n[0]).join('').toUpperCase();
+
+// ── Main Component ───────────────────────────────────────────────────────────
+
+interface NewActivityForm {
   title: string;
   description: string;
   category: string;
@@ -64,330 +109,159 @@ interface NewActivity {
   fee: number;
 }
 
-// Local storage key for activities
-const ACTIVITIES_STORAGE_KEY = 'group_activities_data';
-
-// Helper functions for localStorage
-const getStoredActivities = (): GroupActivity[] => {
-  try {
-    const stored = localStorage.getItem(ACTIVITIES_STORAGE_KEY);
-    return stored ? JSON.parse(stored) : [];
-  } catch (error) {
-    console.error('Error reading activities from localStorage:', error);
-    return [];
-  }
-};
-
-const saveActivitiesToStorage = (activities: GroupActivity[]) => {
-  try {
-    localStorage.setItem(ACTIVITIES_STORAGE_KEY, JSON.stringify(activities));
-  } catch (error) {
-    console.error('Error saving activities to localStorage:', error);
-  }
+const EMPTY_FORM: NewActivityForm = {
+  title: '',
+  description: '',
+  category: 'recreation',
+  activity_date: undefined,
+  join_deadline: undefined,
+  location: '',
+  max_participants: 10,
+  fee: 0,
 };
 
 export default function GroupActivities() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [activities, setActivities] = useState<GroupActivity[]>([]);
-  const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
+  const { activities, loading, createActivity, joinActivity, leaveActivity, refetch } =
+    useGroupActivities();
+
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedStatus, setSelectedStatus] = useState('all');
   const [activeTab, setActiveTab] = useState('all');
   const [showCreateForm, setShowCreateForm] = useState(false);
-  const [newActivity, setNewActivity] = useState<NewActivity>({
-    title: '',
-    description: '',
-    category: 'recreation',
-    activity_date: undefined,
-    join_deadline: undefined,
-    location: '',
-    max_participants: 10,
-    fee: 0,
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState<NewActivityForm>(EMPTY_FORM);
+
+  // ── Filters ─────────────────────────────────────────────────────────────────
+
+  const filteredActivities = activities.filter((activity) => {
+    const matchesSearch =
+      activity.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      activity.description.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesCategory = selectedCategory === 'all' || activity.category === selectedCategory;
+    const matchesStatus = selectedStatus === 'all' || activity.status === selectedStatus;
+    const matchesTab = activeTab === 'my-activities' ? activity.is_my_activity : true;
+    return matchesSearch && matchesCategory && matchesStatus && matchesTab;
   });
 
-  const categories = [
-    { value: 'recreation', label: 'Rekreasi' },
-    { value: 'study', label: 'Kelompok Belajar' },
-    { value: 'sports', label: 'Olahraga' },
-    { value: 'travel', label: 'Perjalanan' },
-    { value: 'social', label: 'Sosial' }
-  ];
+  const totalInTab = activities.filter((a) =>
+    activeTab === 'my-activities' ? a.is_my_activity : true
+  ).length;
 
-  const statuses = [
-    { value: 'open', label: 'Terbuka' },
-    { value: 'full', label: 'Penuh' },
-    { value: 'closed', label: 'Tertutup' },
-    { value: 'completed', label: 'Selesai' }
-  ];
-
-  // Load activities from localStorage and process them
-  const fetchActivities = async () => {
-    setLoading(true);
-
-    // Simulate loading delay
-    setTimeout(() => {
-      const storedActivities = getStoredActivities();
-
-      // Process activities to add user-specific flags
-      const processedActivities = storedActivities.map(activity => {
-        const isJoined = user ? activity.participants.some((p: any) => p.id === user.id) : false;
-        return {
-          ...activity,
-          is_my_activity: user ? activity.user_id === user.id : false,
-          is_joined: isJoined,
-        };
-      });
-
-      setActivities(processedActivities);
-      setLoading(false);
-    }, 500);
-  };
-
-  useEffect(() => {
-    if (user) {
-      fetchActivities();
-    }
-  }, [user]);
-
-
+  // ── Handlers ─────────────────────────────────────────────────────────────────
 
   const handleCreateActivity = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
-      alert('You must be logged in to create an activity.');
+      toast({ title: 'Harus login', variant: 'destructive' });
+      return;
+    }
+    if (!form.activity_date || !form.join_deadline) {
+      toast({ title: 'Lengkapi tanggal', description: 'Pilih tanggal aktivitas dan batas pendaftaran.', variant: 'destructive' });
+      return;
+    }
+    if (!form.title.trim()) {
+      toast({ title: 'Judul wajib diisi', variant: 'destructive' });
       return;
     }
 
-    if (!newActivity.activity_date || !newActivity.join_deadline) {
-      alert('Please select an activity date and join deadline.');
-      return;
+    try {
+      setSubmitting(true);
+      await createActivity({
+        title: form.title.trim(),
+        description: form.description.trim(),
+        category: form.category,
+        activity_date: form.activity_date,
+        join_deadline: form.join_deadline,
+        location: form.location,
+        max_participants: form.max_participants,
+        fee: form.fee,
+      });
+      setShowCreateForm(false);
+      setForm(EMPTY_FORM);
+    } catch (err) {
+      console.error(err);
+      toast({ title: 'Gagal membuat aktivitas', variant: 'destructive' });
+    } finally {
+      setSubmitting(false);
     }
-
-    // Create new activity
-    const newActivityData: GroupActivity = {
-      id: Date.now().toString(), // Simple ID generation
-      user_id: user.id,
-      user_name: user.user_metadata?.full_name || 'Anonymous',
-      user_avatar: user.user_metadata?.avatar_url,
-      title: newActivity.title,
-      description: newActivity.description,
-      category: newActivity.category as any,
-      activity_date: newActivity.activity_date.toISOString(),
-      join_deadline: newActivity.join_deadline.toISOString(),
-      location: newActivity.location,
-      max_participants: newActivity.max_participants,
-      current_participants: 0,
-      fee: newActivity.fee,
-      is_paid: newActivity.fee > 0,
-      status: 'open',
-      created_at: new Date().toISOString(),
-      participants: [],
-      is_my_activity: true,
-      is_joined: false,
-    };
-
-    // Get current activities from localStorage
-    const currentActivities = getStoredActivities();
-
-    // Add new activity to the beginning (most recent first)
-    const updatedActivities = [newActivityData, ...currentActivities];
-
-    // Save to localStorage
-    saveActivitiesToStorage(updatedActivities);
-
-    // Update local state
-    setActivities(prev => [newActivityData, ...prev]);
-
-    setShowCreateForm(false);
-    setNewActivity({
-      title: '',
-      description: '',
-      category: 'recreation',
-      activity_date: undefined,
-      join_deadline: undefined,
-      location: '',
-      max_participants: 10,
-      fee: 0,
-    });
-
-    alert('Activity created successfully!');
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('id-ID', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    });
-  };
-
-  const formatTime = (dateString: string) => {
-    return new Date(dateString).toLocaleTimeString('id-ID', {
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
-
-  const formatTimeAgo = (dateString: string) => {
-    const now = new Date();
-    const date = new Date(dateString);
-    const diffInHours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60));
-
-    if (diffInHours < 1) return 'Baru saja';
-    if (diffInHours < 24) return `${diffInHours} hours ago`;
-    const diffInDays = Math.floor(diffInHours / 24);
-    if (diffInDays < 7) return `${diffInDays} hari yang lalu`;
-    return formatDate(dateString);
-  };
-
-  const getCategoryColor = (category: string) => {
-    const colors = {
-      recreation: 'bg-orange-100 text-orange-800 border-orange-200',
-      study: 'bg-blue-100 text-blue-800 border-blue-200',
-      sports: 'bg-green-100 text-green-800 border-green-200',
-      travel: 'bg-purple-100 text-purple-800 border-purple-200',
-      social: 'bg-pink-100 text-pink-800 border-pink-200'
-    };
-    return colors[category as keyof typeof colors] || 'bg-gray-100 text-gray-800 border-gray-200';
-  };
-
-  const getStatusColor = (status: string) => {
-    const colors = {
-      open: 'bg-green-100 text-green-800',
-      full: 'bg-yellow-100 text-yellow-800',
-      closed: 'bg-red-100 text-red-800',
-      completed: 'bg-gray-100 text-gray-800'
-    };
-    return colors[status as keyof typeof colors] || 'bg-gray-100 text-gray-800';
-  };
-
-  const handleJoin = async (activity: GroupActivity) => {
-    if (!user) {
-      alert('Please sign in to join activity');
-      return;
+  const handleJoin = async (activityId: string) => {
+    try {
+      await joinActivity(activityId);
+    } catch (err) {
+      console.error(err);
+      toast({ title: 'Gagal bergabung', variant: 'destructive' });
     }
-
-    // Update local state
-    const updatedActivities = activities.map(a =>
-      a.id === activity.id
-        ? {
-          ...a,
-          is_joined: true,
-          current_participants: a.current_participants + 1,
-          participants: [...a.participants, {
-            id: user.id,
-            name: user.user_metadata?.full_name || 'Anonymous',
-            avatar: user.user_metadata?.avatar_url,
-            status: 'confirmed'
-          }]
-        }
-        : a
-    );
-
-    setActivities(updatedActivities);
-
-    // Update localStorage
-    saveActivitiesToStorage(updatedActivities);
-
-    alert('Successfully joined the activity!');
   };
 
-  const handleLeave = async (activity: GroupActivity) => {
-    if (!user) {
-      alert('Please sign in to leave activity');
-      return;
+  const handleLeave = async (activityId: string) => {
+    try {
+      await leaveActivity(activityId);
+    } catch (err) {
+      console.error(err);
+      toast({ title: 'Gagal keluar', variant: 'destructive' });
     }
-
-    // Update local state
-    const updatedActivities = activities.map(a =>
-      a.id === activity.id
-        ? {
-          ...a,
-          is_joined: false,
-          current_participants: a.current_participants - 1,
-          participants: a.participants.filter(p => p.id !== user.id)
-        }
-        : a
-    );
-
-    setActivities(updatedActivities);
-
-    // Update localStorage
-    saveActivitiesToStorage(updatedActivities);
-
-    alert('Successfully left the activity');
   };
 
-  const filteredActivities = activities.filter(activity => {
-    const matchesSearch = activity.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      activity.description.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = selectedCategory === 'all' || activity.category === selectedCategory;
-    const matchesStatus = selectedStatus === 'all' || activity.status === selectedStatus;
-
-    let matchesTab = true;
-    if (activeTab === 'my-activities') {
-      matchesTab = activity.is_my_activity;
-    }
-
-    return matchesSearch && matchesCategory && matchesStatus && matchesTab;
-  });
-
-  // Total count before search/category/status filters, per active tab
-  const totalInActiveTab = activities.filter(activity => {
-    if (activeTab === 'my-activities') return activity.is_my_activity;
-    return true; // 'all'
-  }).length;
+  // ── Loading skeleton ─────────────────────────────────────────────────────────
 
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="flex justify-between items-center">
-          <div>
-            <h2 className="text-2xl font-bold flex items-center">
-              <Users className="h-6 w-6 mr-2 text-purple-600" />
-              Aktivitas Kelompok
-            </h2>
-            <p className="text-muted-foreground">
-              Bergabung dengan acara kelompok, perjalanan, dan kelompok belajar dengan siswa lain
-            </p>
-          </div>
+        <div className="flex items-center justify-between">
+          <h2 className="text-2xl font-bold flex items-center">
+            <Users className="h-6 w-6 mr-2 text-purple-600" />
+            Aktivitas Kelompok
+          </h2>
         </div>
-        <div className="text-center py-8">
-          <p>Loading activities...</p>
+        <div className="text-center py-12">
+          <Loader2 className="h-8 w-8 animate-spin mx-auto text-muted-foreground" />
+          <p className="mt-2 text-muted-foreground">Memuat aktivitas...</p>
         </div>
       </div>
     );
   }
 
+  // ── Render ───────────────────────────────────────────────────────────────────
+
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex justify-between items-center">
         <div>
           <h2 className="text-2xl font-bold flex items-center">
             <Users className="h-6 w-6 mr-2 text-purple-600" />
-            Group Activities
+            Aktivitas Kelompok
           </h2>
           <p className="text-muted-foreground">
-            Join group events, trips, and study groups with other students
+            Bergabung dengan acara kelompok, perjalanan, dan kelompok belajar
           </p>
           <p className="text-sm text-muted-foreground mt-1">
-            Showing {filteredActivities.length} of {totalInActiveTab} activities
+            Menampilkan {filteredActivities.length} dari {totalInTab} aktivitas
           </p>
         </div>
-        <Button onClick={() => setShowCreateForm(true)} className="flex items-center">
-          <Plus className="h-4 w-4 mr-2" />
-          Buat Aktivitas
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => refetch()}>
+            <RefreshCw className="h-4 w-4" />
+          </Button>
+          <Button onClick={() => setShowCreateForm(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            Buat Aktivitas
+          </Button>
+        </div>
       </div>
 
+      {/* Filters */}
       <Card>
         <CardContent className="pt-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="md:col-span-2">
-              <Label>Search Activity</Label>
+              <Label>Cari Aktivitas</Label>
               <div className="flex items-center space-x-2 mt-1">
                 <Search className="h-4 w-4 text-gray-400" />
                 <Input
@@ -404,11 +278,9 @@ export default function GroupActivities() {
                   <SelectValue placeholder="Semua kategori" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Semua kategori</SelectItem>
-                  {categories.map((category) => (
-                    <SelectItem key={category.value} value={category.value}>
-                      {category.label}
-                    </SelectItem>
+                  <SelectItem value="all">Semua Kategori</SelectItem>
+                  {CATEGORIES.map((c) => (
+                    <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -420,11 +292,9 @@ export default function GroupActivities() {
                   <SelectValue placeholder="Semua status" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Semua status</SelectItem>
-                  {statuses.map((status) => (
-                    <SelectItem key={status.value} value={status.value}>
-                      {status.label}
-                    </SelectItem>
+                  <SelectItem value="all">Semua Status</SelectItem>
+                  {STATUSES.map((s) => (
+                    <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -433,365 +303,285 @@ export default function GroupActivities() {
         </CardContent>
       </Card>
 
+      {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="all">All Activities ({activities.length})</TabsTrigger>
-          <TabsTrigger value="my-activities">My Activities ({activities.filter(a => a.is_my_activity).length})</TabsTrigger>
+          <TabsTrigger value="all">
+            Semua Aktivitas ({activities.length})
+          </TabsTrigger>
+          <TabsTrigger value="my-activities">
+            Aktivitasku ({activities.filter((a) => a.is_my_activity).length})
+          </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="all" className="space-y-4">
-          {filteredActivities.map((activity) => (
-            <Card key={activity.id} className="hover:shadow-lg transition-shadow">
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center space-x-3">
-                    <Avatar className="h-10 w-10">
-                      <AvatarImage src={activity.user_avatar} />
-                      <AvatarFallback>
-                        {activity.user_name.split(' ').map(n => n[0]).join('').toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <div className="flex items-center space-x-2">
-                        <h3 className="font-semibold">{activity.title}</h3>
-                        {activity.is_my_activity && (
-                          <Badge variant="outline" className="text-xs">You</Badge>
-                        )}
-                        {activity.is_joined && (
-                          <Badge className="bg-green-100 text-green-800">Bergabung</Badge>
-                        )}
-                      </div>
-                      <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-                        <span>by {activity.user_name}</span>
-                        <span>•</span>
-                        <Clock className="h-3 w-3" />
-                        <span>{formatTimeAgo(activity.created_at)}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Badge className={getStatusColor(activity.status)}>
-                      {activity.status}
-                    </Badge>
-                    <Badge variant="outline" className={getCategoryColor(activity.category)}>
-                      {categories.find(c => c.value === activity.category)?.label}
-                    </Badge>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm">{activity.description}</p>
-
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                  <div className="flex items-center space-x-2">
-                    <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-                    <div>
-                      <div className="font-medium">{formatDate(activity.activity_date)}</div>
-                      <div className="text-xs text-muted-foreground">{formatTime(activity.activity_date)}</div>
-                    </div>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <MapPin className="h-4 w-4 text-muted-foreground" />
-                    <span>{activity.location}</span>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Users className="h-4 w-4 text-muted-foreground" />
-                    <span>{activity.current_participants}/{activity.max_participants} participants</span>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <DollarSign className="h-4 w-4 text-muted-foreground" />
-                    <span className="font-medium">{formatRupiah(activity.fee)}</span>
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t">
-                  <h4 className="text-sm font-semibold mb-2">Participants ({activity.current_participants}/{activity.max_participants})</h4>
-                  <div className="flex items-center space-x-2">
-                    {activity.participants.map((participant) => (
-                      <TooltipProvider key={participant.id}>
-                        <Tooltip>
-                          <TooltipTrigger>
-                            <Avatar className="h-8 w-8 border-2 border-white">
-                              <AvatarImage src={participant.avatar} />
-                              <AvatarFallback>{participant.name.charAt(0)}</AvatarFallback>
-                            </Avatar>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <p>{participant.name} - <span className="capitalize">{participant.status}</span></p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-3 border-t">
-                  <div className="flex items-center space-x-2">
-                    {activity.is_joined ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleLeave(activity)}
-                        className="text-red-600 border-red-300 hover:bg-red-50"
-                      >
-                        Leave Activity
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        onClick={() => handleJoin(activity)}
-                        disabled={activity.status !== 'open'}
-                        className="bg-purple-600 hover:bg-purple-700"
-                      >
-                        Join Activity
-                      </Button>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => navigate(`/activity/${activity.id}`)}
-                    >
-                      View Details
-                    </Button>
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    Join deadline: {formatDate(activity.join_deadline)}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </TabsContent>
-
-        <TabsContent value="my-activities" className="space-y-4">
-          {filteredActivities.map((activity) => (
-            <Card key={activity.id} className="border-blue-200 bg-blue-50">
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center space-x-3">
-                    <Avatar className="h-10 w-10">
-                      <AvatarImage src={activity.user_avatar} />
-                      <AvatarFallback>
-                        {activity.user_name.split(' ').map(n => n[0]).join('').toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <div className="flex items-center space-x-2">
-                        <h3 className="font-semibold">{activity.title}</h3>
-                        <Badge variant="outline" className="text-xs">Anda</Badge>
-                      </div>
-                      <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-                        <span>by {activity.user_name}</span>
-                        <span>•</span>
-                        <Clock className="h-3 w-3" />
-                        <span>{formatTimeAgo(activity.created_at)}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Badge className={getStatusColor(activity.status)}>
-                      {activity.status}
-                    </Badge>
-                    <Badge variant="outline" className={getCategoryColor(activity.category)}>
-                      {categories.find(c => c.value === activity.category)?.label}
-                    </Badge>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm">{activity.description}</p>
-
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                  <div className="flex items-center space-x-2">
-                    <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-                    <div>
-                      <div className="font-medium">{formatDate(activity.activity_date)}</div>
-                      <div className="text-xs text-muted-foreground">{formatTime(activity.activity_date)}</div>
-                    </div>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <MapPin className="h-4 w-4 text-muted-foreground" />
-                    <span>{activity.location}</span>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Users className="h-4 w-4 text-muted-foreground" />
-                    <span>{activity.current_participants}/{activity.max_participants} participants</span>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <DollarSign className="h-4 w-4 text-muted-foreground" />
-                    <span className="font-medium">{formatRupiah(activity.fee)}</span>
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t">
-                  <h4 className="text-sm font-semibold mb-2">Participants ({activity.current_participants}/{activity.max_participants})</h4>
-                  <div className="flex items-center space-x-2">
-                    {activity.participants.map((participant) => (
-                      <TooltipProvider key={participant.id}>
-                        <Tooltip>
-                          <TooltipTrigger>
-                            <Avatar className="h-8 w-8 border-2 border-white">
-                              <AvatarImage src={participant.avatar} />
-                              <AvatarFallback>{participant.name.charAt(0)}</AvatarFallback>
-                            </Avatar>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <p>{participant.name} - <span className="capitalize">{participant.status}</span></p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-3 border-t">
-                  <div className="flex items-center space-x-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => navigate(`/activity/${activity.id}`)}
-                    >
-                      Kelola Aktivitas
-                    </Button>
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    Join deadline: {formatDate(activity.join_deadline)}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </TabsContent>
-
-
-      </Tabs>
-
-      {filteredActivities.length === 0 && (
-        <div className="text-center py-8">
-          <Users className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-          <p className="text-muted-foreground">
-            {activeTab === "my-activities"
-              ? "You haven't created any activities yet."
-              : "Tidak ada aktivitas ditemukan. Jadilah yang pertama membuatnya!"
-            }
-          </p>
-          <Button
-            onClick={() => setShowCreateForm(true)}
-            className="mt-4"
-          >
-            Buat Aktivitas
-          </Button>
-        </div>
-      )}
-
-      {showCreateForm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <form onSubmit={handleCreateActivity} className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-xl font-bold">Create Group Activity</h2>
-                <Button
-                  variant="ghost"
-                  onClick={() => setShowCreateForm(false)}
-                >
-                  ✕
+        {(['all', 'my-activities'] as const).map((tab) => (
+          <TabsContent key={tab} value={tab} className="space-y-4">
+            {filteredActivities.length === 0 ? (
+              <div className="text-center py-12">
+                <Users className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                <p className="text-muted-foreground">
+                  {tab === 'my-activities'
+                    ? 'Kamu belum membuat aktivitas.'
+                    : 'Tidak ada aktivitas ditemukan. Jadilah yang pertama membuat!'}
+                </p>
+                <Button onClick={() => setShowCreateForm(true)} className="mt-4">
+                  Buat Aktivitas
                 </Button>
               </div>
+            ) : (
+              filteredActivities.map((activity) => (
+                <Card
+                  key={activity.id}
+                  className={`hover:shadow-lg transition-shadow ${
+                    activity.is_my_activity ? 'border-blue-200 bg-blue-50/30' : ''
+                  }`}
+                >
+                  <CardHeader>
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-center space-x-3">
+                        <Avatar className="h-10 w-10">
+                          <AvatarImage src={activity.organizer_avatar || undefined} />
+                          <AvatarFallback>
+                            {getInitials(activity.organizer_name ?? 'U')}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <div className="flex items-center space-x-2 flex-wrap gap-1">
+                            <h3 className="font-semibold">{activity.title}</h3>
+                            {activity.is_my_activity && (
+                              <Badge variant="outline" className="text-xs">Kamu</Badge>
+                            )}
+                            {activity.is_joined && (
+                              <Badge className="bg-green-100 text-green-800 text-xs">Bergabung</Badge>
+                            )}
+                          </div>
+                          <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+                            <span>oleh {activity.organizer_name}</span>
+                            <span>•</span>
+                            <Clock className="h-3 w-3" />
+                            <span>{formatTimeAgo(activity.created_at)}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center space-x-2 flex-shrink-0">
+                        <Badge className={STATUS_COLORS[activity.status]}>
+                          {STATUS_LABELS[activity.status]}
+                        </Badge>
+                        <Badge variant="outline" className={CATEGORY_COLORS[activity.category]}>
+                          {CATEGORIES.find((c) => c.value === activity.category)?.label}
+                        </Badge>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <p className="text-sm">{activity.description}</p>
+
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                      <div className="flex items-center space-x-2">
+                        <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+                        <div>
+                          <div className="font-medium">{formatDate(activity.activity_date)}</div>
+                          <div className="text-xs text-muted-foreground">{formatTime(activity.activity_date)}</div>
+                        </div>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <MapPin className="h-4 w-4 text-muted-foreground" />
+                        <span>{activity.location}</span>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <Users className="h-4 w-4 text-muted-foreground" />
+                        <span>{activity.current_participants}/{activity.max_participants} peserta</span>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <DollarSign className="h-4 w-4 text-muted-foreground" />
+                        <span className="font-medium">
+                          {activity.fee === 0 ? 'Gratis' : formatRupiah(activity.fee)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex items-center justify-between pt-3 border-t">
+                      <div className="flex items-center space-x-2">
+                        {activity.is_my_activity ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => navigate(`/activity/${activity.id}`)}
+                          >
+                            Kelola Aktivitas
+                          </Button>
+                        ) : activity.is_joined ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleLeave(activity.id)}
+                            className="text-red-600 border-red-300 hover:bg-red-50"
+                          >
+                            Keluar
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            onClick={() => handleJoin(activity.id)}
+                            disabled={activity.status !== 'open'}
+                            className="bg-purple-600 hover:bg-purple-700"
+                          >
+                            Bergabung
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => navigate(`/activity/${activity.id}`)}
+                        >
+                          Lihat Detail
+                        </Button>
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Batas: {formatDate(activity.join_deadline)}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))
+            )}
+          </TabsContent>
+        ))}
+      </Tabs>
+
+      {/* Create Form Modal */}
+      {showCreateForm && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <form
+            onSubmit={handleCreateActivity}
+            className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+          >
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-xl font-bold">Buat Aktivitas Kelompok</h2>
+                <Button type="button" variant="ghost" onClick={() => setShowCreateForm(false)}>✕</Button>
+              </div>
+
               <div className="space-y-4">
                 <div>
-                  <Label htmlFor="title">Activity Title</Label>
-                  <Input id="title" value={newActivity.title} onChange={(e) => setNewActivity({ ...newActivity, title: e.target.value })} required />
+                  <Label htmlFor="title">Judul Aktivitas</Label>
+                  <Input
+                    id="title"
+                    value={form.title}
+                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                    placeholder="Cth: Hiking Gunung Gede Weekend"
+                    required
+                  />
                 </div>
                 <div>
                   <Label htmlFor="description">Deskripsi</Label>
-                  <Textarea id="description" value={newActivity.description} onChange={(e) => setNewActivity({ ...newActivity, description: e.target.value })} required />
+                  <Textarea
+                    id="description"
+                    value={form.description}
+                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                    placeholder="Ceritakan tentang aktivitas ini..."
+                    required
+                  />
                 </div>
                 <div>
                   <Label htmlFor="category">Kategori</Label>
-                  <Select value={newActivity.category} onValueChange={(value) => setNewActivity({ ...newActivity, category: value })}>
+                  <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
                     <SelectTrigger id="category">
                       <SelectValue placeholder="Pilih kategori" />
                     </SelectTrigger>
                     <SelectContent>
-                      {categories.map((category) => (
-                        <SelectItem key={category.value} value={category.value}>
-                          {category.label}
-                        </SelectItem>
+                      {CATEGORIES.map((c) => (
+                        <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <Label htmlFor="activity_date">Activity Date</Label>
+                    <Label>Tanggal Aktivitas</Label>
                     <Popover>
                       <PopoverTrigger asChild>
-                        <Button
-                          id="activity_date"
-                          variant={"outline"}
-                          className="w-full justify-start text-left font-normal"
-                        >
+                        <Button variant="outline" className="w-full justify-start text-left font-normal mt-1">
                           <CalendarIcon className="mr-2 h-4 w-4" />
-                          {newActivity.activity_date ? format(newActivity.activity_date, "PPP") : <span>Pilih tanggal</span>}
+                          {form.activity_date ? format(form.activity_date, 'PPP') : <span>Pilih tanggal</span>}
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-auto p-0">
                         <Calendar
                           mode="single"
-                          selected={newActivity.activity_date}
-                          onSelect={(date) => setNewActivity({ ...newActivity, activity_date: date })}
+                          selected={form.activity_date}
+                          onSelect={(d) => setForm({ ...form, activity_date: d })}
                           initialFocus
                         />
                       </PopoverContent>
                     </Popover>
                   </div>
                   <div>
-                    <Label htmlFor="join_deadline">Batas Waktu Pendaftaran</Label>
+                    <Label>Batas Pendaftaran</Label>
                     <Popover>
                       <PopoverTrigger asChild>
-                        <Button
-                          id="join_deadline"
-                          variant={"outline"}
-                          className="w-full justify-start text-left font-normal"
-                        >
+                        <Button variant="outline" className="w-full justify-start text-left font-normal mt-1">
                           <CalendarIcon className="mr-2 h-4 w-4" />
-                          {newActivity.join_deadline ? format(newActivity.join_deadline, "PPP") : <span>Pilih tanggal</span>}
+                          {form.join_deadline ? format(form.join_deadline, 'PPP') : <span>Pilih tanggal</span>}
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-auto p-0">
                         <Calendar
                           mode="single"
-                          selected={newActivity.join_deadline}
-                          onSelect={(date) => setNewActivity({ ...newActivity, join_deadline: date })}
+                          selected={form.join_deadline}
+                          onSelect={(d) => setForm({ ...form, join_deadline: d })}
                           initialFocus
                         />
                       </PopoverContent>
                     </Popover>
-                  </div>
-                </div>
-                <div>
-                  <Label htmlFor="location">Lokasi</Label>
-                  <LocationSearch
-                    value={newActivity.location}
-                    onChange={(value) => setNewActivity({ ...newActivity, location: value })}
-                  />
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="max_participants">Partisipan Maksimal</Label>
-                    <Input id="max_participants" type="number" value={newActivity.max_participants} onChange={(e) => setNewActivity({ ...newActivity, max_participants: parseInt(e.target.value) || 0 })} required />
-                  </div>
-                  <div>
-                    <Label htmlFor="fee">Biaya (Rp)</Label>
-                    <Input id="fee" type="number" value={newActivity.fee} onChange={(e) => setNewActivity({ ...newActivity, fee: parseInt(e.target.value) || 0 })} required />
-                    <p className="text-xs text-muted-foreground mt-1">Enter 0 if free.</p>
                   </div>
                 </div>
 
+                <div>
+                  <Label htmlFor="location">Lokasi</Label>
+                  <LocationSearch
+                    value={form.location}
+                    onChange={(v) => setForm({ ...form, location: v })}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="max_participants">Peserta Maksimal</Label>
+                    <Input
+                      id="max_participants"
+                      type="number"
+                      min={2}
+                      value={form.max_participants}
+                      onChange={(e) => setForm({ ...form, max_participants: parseInt(e.target.value) || 2 })}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="fee">Biaya per Peserta (Rp)</Label>
+                    <Input
+                      id="fee"
+                      type="number"
+                      min={0}
+                      value={form.fee}
+                      onChange={(e) => setForm({ ...form, fee: parseInt(e.target.value) || 0 })}
+                      required
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">Isi 0 jika gratis.</p>
+                  </div>
+                </div>
               </div>
+
               <div className="flex justify-end space-x-2 pt-6">
-                <Button type="button" variant="outline" onClick={() => setShowCreateForm(false)}>Cancel</Button>
-                <Button type="submit">Create Activity</Button>
+                <Button type="button" variant="outline" onClick={() => setShowCreateForm(false)}>
+                  Batal
+                </Button>
+                <Button type="submit" disabled={submitting}>
+                  {submitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  Buat Aktivitas
+                </Button>
               </div>
             </div>
           </form>
@@ -799,4 +589,4 @@ export default function GroupActivities() {
       )}
     </div>
   );
-} 
+}
